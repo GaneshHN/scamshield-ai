@@ -4,6 +4,7 @@ import { SubmissionPanel } from "./components/SubmissionPanel";
 import { AssessmentReport } from "./components/AssessmentReport";
 import { TacticsLibrary } from "./components/TacticsLibrary";
 import { HistoryView } from "./components/HistoryView";
+import { RecoveryAssistant } from "./components/RecoveryAssistant";
 import { AnalysisRecord, InputChannel, SampleScenario } from "./types";
 
 const STORAGE_KEY = "veritycheck_history_v1";
@@ -44,6 +45,7 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeRecord, setActiveRecord] = useState<AnalysisRecord | null>(null);
   const [history, setHistory] = useState<AnalysisRecord[]>(loadSavedHistory);
+  const [recoveryContextSummary, setRecoveryContextSummary] = useState("");
 
   // Persist the 30 most recent checks locally; Base64 screenshots are excluded from records to stay within quota.
   useEffect(() => {
@@ -164,6 +166,12 @@ export default function App() {
     }
   };
 
+  /** Opens the Scam Recovery Assistant, optionally linked to an analyzed assessment summary. */
+  const handleOpenRecovery = (summary = "") => {
+    setRecoveryContextSummary(summary);
+    setActiveView("recovery");
+  };
+
   /** Removes all locally stored analysis history. */
   const handleClearHistory = () => {
     setHistory([]);
@@ -211,7 +219,21 @@ export default function App() {
               record={activeRecord}
               isAnalyzing={isAnalyzing}
               onLoadScenario={handleLoadScenario}
+              onOpenRecovery={handleOpenRecovery}
             />
+          </div>
+        </main>
+      )}
+
+      {activeView === "recovery" && (
+        <main
+          className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+          style={{
+            background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+          }}
+        >
+          <div className="max-w-[1280px] mx-auto">
+            <RecoveryAssistant initialContextSummary={recoveryContextSummary} />
           </div>
         </main>
       )}
