@@ -145,6 +145,16 @@ test("GET /api/health returns ok and enforces HTTP security headers without leak
     const data = (await resp.json()) as Record<string, unknown>;
     assert.equal(data.status, "ok");
     assert.equal(data.geminiConfigured, true);
+
+    // Malformed JSON must return clean JSON 400 rather than Express HTML error page
+    const malformedResp = await fetch(`${baseUrl}/api/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{bad json",
+    });
+    assert.equal(malformedResp.status, 400);
+    const malformedJson = (await malformedResp.json()) as { error: string };
+    assert.match(malformedJson.error, /Invalid JSON/i);
   });
 });
 
