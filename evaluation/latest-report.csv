@@ -1,0 +1,33 @@
+VerityCheck Benchmark Evaluation Report
+Generated At,2026-12-06T07:13:49.270Z
+Dataset Version,1.0.0-synthetic-sample
+Evaluation Mode,deterministic
+Model Configuration,VerityCheck Deterministic Pre-Check + Calibration Engine (offline baseline)
+Accuracy,0.8
+Precision,1
+Recall,0.714
+F1 Score,0.833
+False Positive Rate,0
+False Negative Rate,0.286
+
+ID,Title,Category,Channel,Expected Verdict,Actual Verdict,Expected Risk Min,Expected Risk Max,Actual Risk Score,Confidence,Binary Match,Exact Verdict Match,Within Range,Evidence Consistent,Response Time (ms)
+BENCH-01,Bank Account Lockout Smishing,Fake Banking Alert,message,High Risk,High Risk,70,100,72,High,true,true,true,true,10.48
+BENCH-02,Hinglish SBI KYC OTP Harvest,Fake Banking Alert,message,High Risk,High Risk,70,100,75,High,true,true,true,true,0.51
+BENCH-03,Apple ID Credential Phishing,Phishing Message,email,High Risk,High Risk,75,100,100,High,true,true,true,true,1.62
+BENCH-04,Delivery Fee Customs Phishing,Phishing Message,message,High Risk,High Risk,70,100,72,High,true,true,true,true,0.37
+BENCH-05,Prize & Gift-Card Verification Fee,Payment Scam,offer,High Risk,High Risk,70,100,70,High,true,true,true,true,0.25
+BENCH-06,UPI Refund Mandate Bait,Payment Scam,message,High Risk,High Risk,70,100,72,High,true,true,true,true,0.26
+BENCH-07,Remote Job Check-Forwarding Scam,Job Scam,email,High Risk,High Risk,70,100,85,Low,true,true,true,true,0.26
+BENCH-08,Task-Based Freelance Fee Trap,Job Scam,offer,High Risk,Low Risk,65,100,25,Low,false,false,false,true,0.32
+BENCH-09,Guaranteed Crypto Yield Pool,Investment Scam,message,High Risk,Low Risk,70,100,25,Low,false,false,false,true,0.11
+BENCH-10,Executive CEO Gift-Card Impersonation,Impersonation Message,email,High Risk,Low Risk,70,100,25,Low,false,false,false,true,0.23
+BENCH-11,Kannada Mixed Cashback Lure,Payment Scam,message,High Risk,High Risk,70,100,75,High,true,true,true,true,0.37
+BENCH-12,Stacked Subdomain Spoof URL,Suspicious URL,url,High Risk,High Risk,70,100,76,High,true,true,true,true,0.23
+BENCH-13,IDN Punycode & Unencrypted Login URL,Suspicious URL,url,Suspicious,High Risk,35,85,95,High,true,false,false,true,0.4
+BENCH-14,Legitimate Google Sign-In Security Notice,Legitimate Transactional,email,Safe,Safe,0,25,13,High,true,true,true,true,0.59
+BENCH-15,Legitimate Parcel Dispatch Notification,Legitimate Transactional,message,Safe,Low Risk,0,25,25,Low,true,false,true,true,0.07
+BENCH-16,Legitimate Bank OTP Receipt Warning,Legitimate Transactional,message,Safe,Low Risk,0,30,25,Low,true,false,true,true,0.06
+BENCH-17,Legitimate Seasonal Store Newsletter,Legitimate Promotional,email,Safe,Safe,0,25,10,High,true,true,true,true,0.34
+BENCH-18,Legitimate Product Update Announcement,Legitimate Promotional,email,Safe,Safe,0,25,10,Low,true,true,true,true,0.27
+BENCH-19,Ambiguous Wrong-Number Opener,Ambiguous,message,Low Risk,Low Risk,15,39,25,Low,true,true,true,true,0.04
+BENCH-20,Ambiguous Link Shortener Without Context,Ambiguous,message,Suspicious,Low Risk,20,69,25,High,false,false,true,true,0.12
