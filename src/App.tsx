@@ -1,0 +1,257 @@
+import { useEffect, useState } from "react";
+import { Header, AppView } from "./components/Header";
+import { SubmissionPanel } from "./components/SubmissionPanel";
+import { AssessmentReport } from "./components/AssessmentReport";
+import { TacticsLibrary } from "./components/TacticsLibrary";
+import { HistoryView } from "./components/HistoryView";
+import { AnalysisRecord, InputChannel, SampleScenario } from "./types";
+
+const STORAGE_KEY = "veritycheck_history_v1";
+
+interface UploadedImage {
+  mimeType: string;
+  data: string;
+  previewUrl: string;
+  name: string;
+}
+
+/** Loads persisted analysis records from browser localStorage with safe fallback. */
+function loadSavedHistory(): AnalysisRecord[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Root workspace component orchestrating the Analyzer split-pane,
+ * Scam Tactics educational library, and browser-local check history.
+ */
+export default function App() {
+  const [activeView, setActiveView] = useState<AppView>("analyzer");
+
+  const [channel, setChannel] = useState<InputChannel>("message");
+  const [content, setContent] = useState("");
+  const [senderInfo, setSenderInfo] = useState("");
+  const [subject, setSubject] = useState("");
+  const [image, setImage] = useState<UploadedImage | null>(null);
+
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activeRecord, setActiveRecord] = useState<AnalysisRecord | null>(null);
+  const [history, setHistory] = useState<AnalysisRecord[]>(loadSavedHistory);
+
+  // Persist the 30 most recent checks locally; Base64 screenshots are excluded from records to stay within quota.
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 30)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [history]);
+
+  /** Clears the current submission form without discarding the displayed report. */
+  const handleClear = () => {
+    setContent("");
+    setSenderInfo("");
+    setSubject("");
+    setImage(null);
+    setErrorMessage(null);
+  };
+
+  /** Resets both form inputs and the active report for a fresh check. */
+  const handleNewCheck = () => {
+    handleClear();
+    setActiveRecord(null);
+    setActiveView("analyzer");
+  };
+
+  /** Populates the analyzer form with a built-in example scenario. */
+  const handleLoadScenario = (scenario: SampleScenario) => {
+    setActiveView("analyzer");
+    setChannel(scenario.channel);
+    setContent(scenario.content);
+    setSenderInfo(scenario.senderInfo ?? "");
+    setSubject(scenario.subject ?? "");
+    setImage(null);
+    setErrorMessage(null);
+  };
+
+  /** Submits the current payload (and optional screenshot) to POST /api/analyze. */
+  const handleAnalyze = async () => {
+    if (!content.trim() && !image) {
+      setErrorMessage(
+        "Please enter a message, URL, email, or upload a screenshot."
+      );
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channel,
+          content,
+          senderInfo,
+          subject,
+          image: image
+            ? {
+                mimeType: image.mimeType,
+                data: image.data,
+              }
+            : undefined,
+        }),
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Analysis failed. Please try again.");
+      }
+
+      const newRecord: AnalysisRecord = {
+        id:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        channel,
+        content,
+        senderInfo: senderInfo || undefined,
+        subject: subject || undefined,
+        hasScreenshot: Boolean(image),
+        analysis: payload.analysis,
+        urlInspections: payload.urlInspections ?? [],
+        analyzedAt: payload.analyzedAt ?? new Date().toISOString(),
+      };
+
+      setActiveRecord(newRecord);
+      setHistory((prev) => [newRecord, ...prev].slice(0, 30));
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Unable to complete analysis right now."
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  /** Reopens a saved history item in the Analyzer (note: screenshot previews are not persisted). */
+  const handleOpenHistoryRecord = (record: AnalysisRecord) => {
+    setChannel(record.channel);
+    setContent(record.content);
+    setSenderInfo(record.senderInfo ?? "");
+    setSubject(record.subject ?? "");
+    setImage(null);
+    setErrorMessage(null);
+    setActiveRecord(record);
+    setActiveView("analyzer");
+  };
+
+  /** Deletes a single history entry and clears the report pane if it was active. */
+  const handleDeleteHistoryRecord = (id: string) => {
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    if (activeRecord?.id === id) {
+      setActiveRecord(null);
+    }
+  };
+
+  /** Removes all locally stored analysis history. */
+  const handleClearHistory = () => {
+    setHistory([]);
+  };
+
+  return (
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#0f1012] text-[#f8f9fa]">
+      <Header
+        activeView={activeView}
+        onSelectView={setActiveView}
+        onNewCheck={handleNewCheck}
+        historyCount={history.length}
+      />
+
+      {activeView === "analyzer" && (
+        <main className="flex-1 grid grid-cols-1 lg:grid-cols-[480px_1fr] lg:overflow-hidden">
+          <div className="border-b lg:border-b-0 lg:border-r border-white/10 lg:overflow-y-auto p-6 sm:p-8 lg:p-10 bg-[#0f1012]">
+            <SubmissionPanel
+              channel={channel}
+              onChannelChange={setChannel}
+              content={content}
+              onContentChange={setContent}
+              senderInfo={senderInfo}
+              onSenderInfoChange={setSenderInfo}
+              subject={subject}
+              onSubjectChange={setSubject}
+              image={image}
+              onImageChange={setImage}
+              onLoadScenario={handleLoadScenario}
+              onSubmit={handleAnalyze}
+              onClear={handleClear}
+              isAnalyzing={isAnalyzing}
+              errorMessage={errorMessage}
+            />
+          </div>
+
+          <div
+            className="lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+            style={{
+              background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+            }}
+          >
+            <AssessmentReport
+              key={activeRecord?.id ?? "empty"}
+              record={activeRecord}
+              isAnalyzing={isAnalyzing}
+              onLoadScenario={handleLoadScenario}
+            />
+          </div>
+        </main>
+      )}
+
+      {activeView === "tactics" && (
+        <main
+          className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+          style={{
+            background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+          }}
+        >
+          <div className="max-w-[1200px] mx-auto">
+            <TacticsLibrary onTestScenario={handleLoadScenario} />
+          </div>
+        </main>
+      )}
+
+      {activeView === "history" && (
+        <main
+          className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+          style={{
+            background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+          }}
+        >
+          <div className="max-w-[1200px] mx-auto">
+            <HistoryView
+              records={history}
+              onOpenRecord={handleOpenHistoryRecord}
+              onDeleteRecord={handleDeleteHistoryRecord}
+              onClearHistory={handleClearHistory}
+              onStartCheck={() => setActiveView("analyzer")}
+            />
+          </div>
+        </main>
+      )}
+
+      <footer className="shrink-0 border-t border-white/10 bg-[#0f1012] px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-[#f8f9fa]/55">
+        <span>VERITYCHECK ADVISORY · ALWAYS VERIFY DIRECTLY</span>
+        <span>LOCAL BROWSER HISTORY ONLY · LINKS REMAIN UNOPENED</span>
+      </footer>
+    </div>
+  );
+}
