@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { Suspense, lazy, useMemo, useState } from "react";
 import {
   ResponsiveContainer,
   PieChart,
@@ -35,6 +35,10 @@ import {
   filterAnalysisRecords,
 } from "../utils/scamAnalytics";
 
+const EvaluationPanel = lazy(() =>
+  import("./EvaluationPanel").then((m) => ({ default: m.EvaluationPanel }))
+);
+
 interface ScamIntelligenceDashboardProps {
   records: AnalysisRecord[];
   completedActionKeys: Record<string, boolean>;
@@ -66,6 +70,9 @@ export const ScamIntelligenceDashboard: React.FC<
   onStartCheck,
   onTestScenario,
 }) => {
+  const [activeTab, setActiveTab] = useState<"telemetry" | "evaluation">(
+    "telemetry"
+  );
   const [filters, setFilters] = useState<AnalyticsFilterState>({
     timeRange: "all",
     category: "all",
@@ -123,16 +130,58 @@ export const ScamIntelligenceDashboard: React.FC<
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={analytics.totalAnalyses === 0}
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-2 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#f8f9fa] bg-white/[0.06] border border-white/15 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Export Summary CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1 p-1 bg-white/10 rounded-[4px]">
+            <button
+              type="button"
+              onClick={() => setActiveTab("telemetry")}
+              className={`px-3 py-1.5 font-mono text-xs uppercase rounded-[2px] transition-colors cursor-pointer ${
+                activeTab === "telemetry"
+                  ? "bg-[#0f1012] text-[#f8f9fa] font-bold"
+                  : "text-[#f8f9fa]/65 hover:text-[#f8f9fa]"
+              }`}
+            >
+              History Analytics
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("evaluation")}
+              className={`px-3 py-1.5 font-mono text-xs uppercase rounded-[2px] transition-colors cursor-pointer ${
+                activeTab === "evaluation"
+                  ? "bg-[#0f1012] text-[#f8f9fa] font-bold"
+                  : "text-[#f8f9fa]/65 hover:text-[#f8f9fa]"
+              }`}
+            >
+              Benchmark Evaluation
+            </button>
+          </div>
+
+          {activeTab === "telemetry" && (
+            <button
+              type="button"
+              disabled={analytics.totalAnalyses === 0}
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#f8f9fa] bg-white/[0.06] border border-white/15 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Summary CSV</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {activeTab === "evaluation" ? (
+        <Suspense
+          fallback={
+            <div className="border border-white/10 rounded-[6px] bg-[#0f1012]/90 p-8 animate-pulse">
+              <div className="h-6 w-56 bg-white/10 rounded" />
+            </div>
+          }
+        >
+          <EvaluationPanel />
+        </Suspense>
+      ) : (
+        <>
 
       {/* Filter Bar */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-[6px] bg-[#0f1012]/90 border border-white/10">
@@ -633,6 +682,8 @@ export const ScamIntelligenceDashboard: React.FC<
           })}
         </div>
       </div>
+        </>
+      )}
     </section>
   );
 };
