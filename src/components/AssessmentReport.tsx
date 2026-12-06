@@ -25,6 +25,7 @@ import {
 } from "../types";
 import { SAMPLE_SCENARIOS } from "../data/scamReference";
 import { WebsiteIntelligencePanel } from "./WebsiteIntelligencePanel";
+import { EmailForensicsPanel } from "./EmailForensicsPanel";
 
 interface AssessmentReportProps {
   record: AnalysisRecord | null;
@@ -725,6 +726,11 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* Dedicated Email Forensics & Header Analysis */}
+        {record.emailForensics && (
+          <EmailForensicsPanel forensics={record.emailForensics} />
         )}
 
         {/* Dedicated Website Intelligence & URL Forensics */}
