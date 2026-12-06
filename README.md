@@ -23,6 +23,10 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
   - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
 - **Actionable Guidance & Follow-Up Advisor:**
   - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
+- **QR Code Scam & Phishing Detection (`POST /api/scan-qr`):**
+  - Supports PNG, JPEG, and WebP QR code uploads (up to 5 MB) with file size, MIME, and dimension validation.
+  - Decodes single or multiple QR codes per image (`sharp` + `jsQR`) without executing embedded instructions or navigating to destinations.
+  - Routes extracted URLs through the Website Intelligence engine and inspects UPI/cryptocurrency payment URIs (payee name, VPA/address, amount, currency, description, scam lures) with explicit warnings that QR scanning never verifies a merchant or recipient.
 - **Email Forensics & Header Analyzer (`EMAIL` channel):**
   - Supports email body, subject, display name, sender address, Reply-To address, raw email headers, pasted full email source (no Gmail login required), and metadata-only attachment inspection.
   - Detects display-name impersonation, free-webmail spoofing, Punycode/lookalike sender domains, Reply-To and Return-Path mismatches, and risky attachment formats/MIME mismatches without opening files or falsely claiming malware.
@@ -48,11 +52,12 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 ## Project Structure
 
 ```text
-├── server.ts                        # Express server, API routes (/api/analyze, /api/inspect-url, /api/follow-up, /api/incident-response)
+├── server.ts                        # Express server, API routes (/api/analyze, /api/inspect-url, /api/scan-qr, /api/follow-up, /api/incident-response)
 ├── server/
 │   ├── analysisEngine.ts            # Prompt builder, Gemini schema, sender forensics, calibration & validation
 │   ├── emailForensics.ts            # RFC header/source parser, SPF/DKIM/DMARC evaluator, attachment metadata checks
 │   ├── incidentResponseEngine.ts    # Incident severity calibration, secret redaction, baseline emergency guidance
+│   ├── qrScanner.ts                 # Multi-QR image decoder, payment URI & UPI inspector, QR risk classifier
 │   └── urlIntelligence.ts           # PSL domain parser, brand impersonation, SSRF/DNS-rebinding guards, threat intel
 ├── src/
 │   ├── App.tsx                      # Root workspace state, localStorage history, view routing
@@ -64,11 +69,12 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │   ├── data/
 │   │   └── scamReference.ts         # Built-in test scenarios and Scam Tactics Library content
 │   └── components/
-│       ├── Header.tsx               # Primary navigation header (Analyzer, Scam Recovery Assistant, Tactics, History)
+│       ├── Header.tsx               # Primary navigation header (Analyzer, QR Scanner, Recovery, Tactics, History)
 │       ├── SubmissionPanel.tsx      # Multi-channel submission form, screenshot uploader, quick scenarios
 │       ├── AssessmentReport.tsx     # Explainable risk report, phrase highlighting, breakdown, and follow-up UI
 │       ├── EmailForensicsPanel.tsx  # Sender identity, SPF/DKIM/DMARC cards, headers, and attachment warnings UI
 │       ├── WebsiteIntelligencePanel.tsx # Visual domain structure diagram, threat intel, and redirect chain UI
+│       ├── QrScannerView.tsx        # QR image upload, preview, payment URI details, and QR findings UI
 │       ├── RecoveryAssistant.tsx    # Calm emergency-response intake, interactive checklist, and incident report UI
 │       ├── TacticsLibrary.tsx       # Educational scam pattern reference cards
 │       └── HistoryView.tsx          # Searchable/filterable local check archive
@@ -76,6 +82,7 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │   ├── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
 │   ├── emailForensics.test.ts       # Unit tests for email headers, auth parsing, spoofing, and attachments
 │   ├── incidentResponse.test.ts     # Unit tests for 7 incident scenarios, severity calibration, and secret redaction
+│   ├── qrScanner.test.ts            # Unit tests for QR image validation, multi-QR decoding, URL & UPI scanning
 │   └── urlIntelligence.test.ts      # Unit tests for PSL parsing, impersonation, SSRF protection, and redirects
 ├── index.html                       # HTML shell and font imports
 ├── metadata.json                    # App metadata
