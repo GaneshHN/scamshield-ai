@@ -3,7 +3,7 @@
  * Exposes POST /api/analyze (multi-modal scam assessment) and POST /api/follow-up
  * (contextual safety advisor), while serving Vite middleware in dev or dist/ in prod.
  */
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -50,6 +50,8 @@ import {
   normalizeInputLanguagePreference,
   normalizeSupportedLanguage,
 } from "./server/multilingualDetector.ts";
+
+loadEnv({ path: [".env.development.local", ".env.local", ".env"], quiet: true });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
