@@ -32,6 +32,8 @@ interface AssessmentReportProps {
   isAnalyzing: boolean;
   onLoadScenario: (scenario: SampleScenario) => void;
   onOpenRecovery?: (summary: string) => void;
+  completedActionKeys?: Record<string, boolean>;
+  onToggleActionKey?: (key: string) => void;
 }
 
 /** Maps overall risk verdict to icon, semantic colors, and plain-language guidance tone. */
@@ -226,8 +228,13 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
   isAnalyzing,
   onLoadScenario,
   onOpenRecovery,
+  completedActionKeys,
+  onToggleActionKey,
 }) => {
-  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
+  const [localCheckedSteps, setLocalCheckedSteps] = useState<
+    Record<string, boolean>
+  >({});
+  const checkedSteps = completedActionKeys ?? localCheckedSteps;
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [copiedReply, setCopiedReply] = useState(false);
   const [activeHighlight, setActiveHighlight] = useState<HighlightItem | null>(
@@ -257,7 +264,11 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
   );
 
   const toggleStep = (key: string) => {
-    setCheckedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
+    if (onToggleActionKey) {
+      onToggleActionKey(key);
+      return;
+    }
+    setLocalCheckedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   /** Formats the full assessment (verdict, score rationale, red flags, tactics, and actions) for clipboard export. */
