@@ -23,6 +23,10 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
   - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
 - **Actionable Guidance & Follow-Up Advisor:**
   - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
+- **Email Forensics & Header Analyzer (`EMAIL` channel):**
+  - Supports email body, subject, display name, sender address, Reply-To address, raw email headers, pasted full email source (no Gmail login required), and metadata-only attachment inspection.
+  - Detects display-name impersonation, free-webmail spoofing, Punycode/lookalike sender domains, Reply-To and Return-Path mismatches, and risky attachment formats/MIME mismatches without opening files or falsely claiming malware.
+  - Parses SPF, DKIM, DMARC, `Authentication-Results`, `Received-SPF`, `Received` hops, `Return-Path`, and `Message-ID` (`Pass` / `Fail` / `Neutral` / `None` / `Unknown` / `Not Provided`) with the explicit reminder that passing authentication does not guarantee email legitimacy.
 - **Scam Recovery Assistant (`POST /api/incident-response` & `POST /api/follow-up`):**
   - Dedicated emergency-response view (**Scam Recovery Assistant**) where users select what happened across 10 scenarios (phishing link click, password/OTP/banking disclosure, money transfer, unknown app/screen-share, ID documents, extortion, or uncertain).
   - Calibrates incident severity (`Informational`, `Moderate`, `High`, `Critical`), provides prioritized interactive recovery checklists, never requests passwords/OTPs/PINs, and includes India cybercrime reporting guidance (`https://cybercrime.gov.in/` and `1930`).
@@ -47,6 +51,7 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 ├── server.ts                        # Express server, API routes (/api/analyze, /api/inspect-url, /api/follow-up, /api/incident-response)
 ├── server/
 │   ├── analysisEngine.ts            # Prompt builder, Gemini schema, sender forensics, calibration & validation
+│   ├── emailForensics.ts            # RFC header/source parser, SPF/DKIM/DMARC evaluator, attachment metadata checks
 │   ├── incidentResponseEngine.ts    # Incident severity calibration, secret redaction, baseline emergency guidance
 │   └── urlIntelligence.ts           # PSL domain parser, brand impersonation, SSRF/DNS-rebinding guards, threat intel
 ├── src/
@@ -62,12 +67,14 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │       ├── Header.tsx               # Primary navigation header (Analyzer, Scam Recovery Assistant, Tactics, History)
 │       ├── SubmissionPanel.tsx      # Multi-channel submission form, screenshot uploader, quick scenarios
 │       ├── AssessmentReport.tsx     # Explainable risk report, phrase highlighting, breakdown, and follow-up UI
+│       ├── EmailForensicsPanel.tsx  # Sender identity, SPF/DKIM/DMARC cards, headers, and attachment warnings UI
 │       ├── WebsiteIntelligencePanel.tsx # Visual domain structure diagram, threat intel, and redirect chain UI
 │       ├── RecoveryAssistant.tsx    # Calm emergency-response intake, interactive checklist, and incident report UI
 │       ├── TacticsLibrary.tsx       # Educational scam pattern reference cards
 │       └── HistoryView.tsx          # Searchable/filterable local check archive
 ├── tests/
 │   ├── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
+│   ├── emailForensics.test.ts       # Unit tests for email headers, auth parsing, spoofing, and attachments
 │   ├── incidentResponse.test.ts     # Unit tests for 7 incident scenarios, severity calibration, and secret redaction
 │   └── urlIntelligence.test.ts      # Unit tests for PSL parsing, impersonation, SSRF protection, and redirects
 ├── index.html                       # HTML shell and font imports
