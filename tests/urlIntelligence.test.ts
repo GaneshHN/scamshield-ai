@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {
   buildWebsiteIntelligenceReport,
   enrichUrlWithThreatIntelligence,
+  extractUrls,
   inspectSingleUrl,
   isPublicIpAddress,
 } from "../server/urlIntelligence.ts";
@@ -241,4 +242,12 @@ test("Redirect chain analysis tracks cross-domain hops and blocks redirect-based
     enrichedRebind.redirectAnalysis?.status,
     "Blocked (SSRF Protection)"
   );
+});
+
+test("extractUrls does not misparse email addresses as standalone URLs", () => {
+  const urls = extractUrls(
+    "From: no-reply@accounts.google.com — Visit https://store.example.com/sale for info."
+  );
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0].registeredDomain, "example.com");
 });
