@@ -133,6 +133,8 @@ test("Excessive subdomains and malicious URL test fixtures trigger High Risk", (
 test("SSRF guard blocks localhost, private IPv4/IPv6, link-local metadata, and non-HTTP schemes", async () => {
   const blockedTargets = [
     "http://localhost:3000/admin",
+    "http://localhost./admin",
+    "http://metadata.google.internal./computeMetadata/v1/",
     "http://127.0.0.1/secret",
     "http://10.0.0.1/router",
     "http://172.16.5.4/internal",
