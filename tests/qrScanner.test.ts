@@ -209,3 +209,22 @@ test("7. Image containing multiple QR codes extracts and analyzes all payloads",
   ]);
   assert.ok(result.overallRiskScore > 0);
 });
+
+test("8. Uppercase UPI scheme and query parameter names are parsed accurately", async () => {
+  const buf = await makeQrPngBuffer(
+    "UPI://PAY?PA=merchant@okicici&PN=Cafe%20Example&AM=250&CU=INR&TN=Coffee",
+    280
+  );
+  const result = await scanQrCodeImage("image/png", buf.toString("base64"), {
+    enableLiveUrlIntel: false,
+  });
+
+  assert.equal(result.decodingStatus, "Decoded");
+  const details = result.findings[0].paymentDetails;
+  assert.equal(details?.scheme, "UPI");
+  assert.equal(details?.paymentAddress, "merchant@okicici");
+  assert.equal(details?.payeeName, "Cafe Example");
+  assert.equal(details?.amount, "250");
+  assert.equal(details?.currency, "INR");
+  assert.equal(details?.description, "Coffee");
+});
