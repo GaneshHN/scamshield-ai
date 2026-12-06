@@ -349,12 +349,12 @@ export const ScamIntelligenceDashboard: React.FC<
           {/* Charts Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 1. Risk Distribution Chart */}
-            <div className="bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
+            <div className="min-w-0 bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
               <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
                 Risk Distribution
               </h2>
-              <div className="h-60 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-60 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
                       data={nonZeroRiskDistribution}
@@ -393,12 +393,12 @@ export const ScamIntelligenceDashboard: React.FC<
             </div>
 
             {/* 2. Scam Category Distribution Chart */}
-            <div className="bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
+            <div className="min-w-0 bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
               <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
                 Scam Category Distribution
               </h2>
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-64 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart
                     data={analytics.categoryDistribution.slice(0, 6)}
                     layout="vertical"
@@ -429,12 +429,12 @@ export const ScamIntelligenceDashboard: React.FC<
             </div>
 
             {/* 3. Daily Analysis Trend Chart */}
-            <div className="bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
+            <div className="min-w-0 bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
               <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
                 Daily Analysis Trend
               </h2>
-              <div className="h-60 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-60 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <AreaChart
                     data={analytics.dailyTrend}
                     margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
@@ -476,12 +476,12 @@ export const ScamIntelligenceDashboard: React.FC<
             </div>
 
             {/* 4. Content Types Analyzed */}
-            <div className="bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
+            <div className="min-w-0 bg-[#0f1012]/90 border border-white/10 rounded-[6px] p-5 space-y-4">
               <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
                 Content Types Analyzed
               </h2>
-              <div className="h-60 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-60 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart
                     data={analytics.contentTypeBreakdown}
                     margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
