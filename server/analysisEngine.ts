@@ -11,13 +11,19 @@ import type {
   EmailForensicReport,
   EvidenceStrength,
   InputChannel,
+  LanguageDetectionResult,
   PsychologicalTactic,
   RedFlag,
   RiskFactorBreakdown,
   RiskVerdict,
   ScamAnalysis,
+  SupportedLanguageCode,
   UrlInspection,
 } from "../src/types.ts";
+import {
+  LANGUAGE_DISPLAY_NAMES,
+  TRANSLATION_REVIEW_CAVEAT,
+} from "./multilingualDetector.ts";
 import {
   SUSPICIOUS_TLDS,
   SUSPICIOUS_URL_KEYWORDS,
@@ -197,6 +203,7 @@ export const SYSTEM_INSTRUCTION = [
   "3. CALIBRATED & FAIR ASSESSMENT: Do NOT falsely classify legitimate security alerts, routine transactional notifications, or ordinary promotional newsletters as High Risk or Suspicious when no deceptive or coercive indicators exist. Return 'Safe' or 'Low Risk' and list reassuring signals observed.",
   "4. NO ABSOLUTE SAFETY GUARANTEES: Even when no threats are detected, remind users not to treat absence of flags as an absolute guarantee if context is missing.",
   "5. RISK SCORE vs. CONFIDENCE DISTINCTION: 'riskScore' (0-100) measures how dangerous or scam-like the submission appears; 'confidence' ('Low'|'Medium'|'High') measures how certain you are given the amount and clarity of evidence. A vague 1-line text with no sender or URL can have a moderate riskScore and Low confidence; a legitimate alert from accounts.google.com with no phishing links can have a very low riskScore and High confidence.",
+  "6. MULTILINGUAL & BIAS-FREE DETECTION: Analyze messages in English, Hindi, Kannada, Tamil, Telugu, and code-mixed formats (Hinglish, Kannada-English, Tamil-English, Telugu-English) in their original context. Never assume a message is fraudulent merely because it is written in a regional or mixed language. Preserve exact verbatim excerpts in the original script/words, and write explanations and action guidance in the user's requested explanation language.",
 ].join("\n");
 
 export const analysisResponseSchema = {
@@ -275,7 +282,12 @@ export const analysisResponseSchema = {
           excerpt: {
             type: Type.STRING,
             description:
-              "Exact short verbatim phrase, URL, sender string, or visible screenshot detail from the submission that triggered this flag.",
+              "Exact short verbatim phrase, URL, sender string, or visible screenshot detail from the original submission that triggered this flag (do NOT translate this field).",
+          },
+          translatedExcerpt: {
+            type: Type.STRING,
+            description:
+              "Optional translation of 'excerpt' into the requested explanation language when the original excerpt is in a different language; otherwise empty string ''.",
           },
           explanation: {
             type: Type.STRING,
@@ -399,6 +411,11 @@ export const analysisResponseSchema = {
       description:
         "Optional short neutral verification message ONLY if replying safely could clarify an ambiguous message (never populate for High Risk scams; return '' instead).",
     },
+    translatedSubmission: {
+      type: Type.STRING,
+      description:
+        "Clear translation of the submitted message into the requested explanation language when the original submission is in a different language; otherwise empty string ''.",
+    },
   },
   required: [
     "verdict",
@@ -429,6 +446,8 @@ export interface BuildPromptInput {
   urlInspections: UrlInspection[];
   senderInspection: SenderInspection;
   emailForensics?: EmailForensicReport;
+  languageInfo?: LanguageDetectionResult;
+  explanationLanguage?: SupportedLanguageCode;
 }
 
 /**
@@ -486,6 +505,22 @@ export function buildAnalysisPrompt(input: BuildPromptInput): string {
         .join("\n")
     : null;
 
+  const targetLangCode: SupportedLanguageCode =
+    input.explanationLanguage ?? "en";
+  const targetLangName = LANGUAGE_DISPLAY_NAMES[targetLangCode];
+
+  const languageContextLine = input.languageInfo
+    ? [
+        `- Detected Input Language: ${input.languageInfo.detectedLanguage} (confidence: ${input.languageInfo.confidence}; code-mixed/multilingual: ${input.languageInfo.isMixedLanguage ? "Yes" : "No"})`,
+        input.languageInfo.regionalScamTermsFound.length > 0
+          ? `- Regional Scam Terms Observed: ${input.languageInfo.regionalScamTermsFound.join(", ")}`
+          : null,
+        `- Requested Explanation Language: ${targetLangName} (${targetLangCode})`,
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : `- Requested Explanation Language: ${targetLangName} (${targetLangCode})`;
+
   return [
     "Analyze the untrusted user submission below for potential scams, phishing, social engineering, or benign legitimate communication.",
     "",
@@ -502,6 +537,7 @@ export function buildAnalysisPrompt(input: BuildPromptInput): string {
     `- URL Forensics:\n${urlContextSummary}`,
     `- Sender Forensics: ${senderSummary}`,
     emailSummary ? `- Email Header & Attachment Forensics:\n${emailSummary}` : null,
+    `- Language & Regional Context:\n${languageContextLine}`,
     "",
     "Detection Scope (evaluate across all 14 scam families):",
     SCAM_DETECTION_CATEGORIES.map((c, idx) => `  ${idx + 1}. ${c}`).join("\n"),
@@ -526,6 +562,7 @@ export function buildAnalysisPrompt(input: BuildPromptInput): string {
     "  - Legitimate emails/texts (e.g., genuine account alerts telling users to visit an official site directly, or ordinary promotional newsletters with matching official links and no credential/advance-fee traps) MUST be rated 'Safe' or 'Low Risk'.",
     "  - Ambiguous short messages lacking sender or link context should NOT be scored High Risk without concrete scam indicators; rate them 'Low Risk' or 'Suspicious' with 'Low' or 'Medium' confidence and explain what information is missing.",
     "  - Set safeReplyDraft to '' whenever verdict is 'High Risk'.",
+    `  - MULTILINGUAL OUTPUT RULES: Analyze the original submission in its native/code-mixed language (including regional OTP, banking, UPI, job, lottery, government, and investment terminology). Keep redFlags[].excerpt and psychologicalTactics[].evidence as EXACT verbatim substrings from the ORIGINAL submitted text without translating them. Write all narrative fields (summary, riskScoreExplanation, confidenceReason, redFlags[].title, redFlags[].explanation, psychologicalTactics[].explanation, safetySignals, actionSteps[].action, actionSteps[].detail, verificationChecklist, safeReplyDraft) in ${targetLangName}. Keep enum fields (verdict, severity, priority, confidence, evidenceStrength, category) in exact canonical English values. Populate translatedSubmission (and redFlags[].translatedExcerpt when helpful) in ${targetLangName} if the submission uses a different language; otherwise return ''.`,
   ]
     .filter((line) => line !== null)
     .join("\n");
@@ -548,9 +585,9 @@ function isExcerptGroundedInText(excerpt: string, corpus: string): boolean {
     return true;
   }
 
-  // Allow partial multi-word phrase grounding (>= 60% of meaningful tokens present in order/corpus)
+  // Allow partial multi-word phrase grounding across Latin and Indic Unicode scripts
   const tokens = normExcerpt
-    .split(/[^a-z0-9@.:/_-]+/)
+    .split(/[^\p{L}\p{N}@.:/_-]+/u)
     .filter((t) => t.length >= 3);
   if (tokens.length === 0) return false;
   const matched = tokens.filter((t) => normCorpus.includes(t));
@@ -612,6 +649,8 @@ export interface ValidationContext {
   urlInspections: UrlInspection[];
   senderInspection: SenderInspection;
   emailForensics?: EmailForensicReport;
+  languageInfo?: LanguageDetectionResult;
+  explanationLanguage?: SupportedLanguageCode;
 }
 
 /**
@@ -663,6 +702,11 @@ export function validateAndCalibrateAnalysis(
             ? item.tactic.trim()
             : undefined,
         excerpt: groundedExcerpt,
+        translatedExcerpt:
+          typeof item.translatedExcerpt === "string" &&
+          item.translatedExcerpt.trim()
+            ? item.translatedExcerpt.trim()
+            : undefined,
         explanation:
           typeof item.explanation === "string" && item.explanation.trim()
             ? item.explanation.trim()
@@ -874,6 +918,18 @@ export function validateAndCalibrateAnalysis(
       ? obj.summary.trim()
       : "Assessment completed based on the submitted content and structural link indicators.";
 
+  const explanationLanguage: SupportedLanguageCode =
+    ctx.explanationLanguage ?? "en";
+  const translatedSubmissionRaw =
+    typeof obj.translatedSubmission === "string"
+      ? obj.translatedSubmission.trim()
+      : "";
+  const needsTranslationCaveat =
+    explanationLanguage !== "en" ||
+    (ctx.languageInfo !== undefined &&
+      ctx.languageInfo.primaryLanguageCode !== explanationLanguage) ||
+    translatedSubmissionRaw.length > 0;
+
   return {
     verdict,
     riskScore,
@@ -900,5 +956,11 @@ export function validateAndCalibrateAnalysis(
     actionSteps,
     verificationChecklist,
     safeReplyDraft,
+    languageInfo: ctx.languageInfo,
+    explanationLanguage,
+    translatedSubmission: translatedSubmissionRaw || undefined,
+    translationCaveat: needsTranslationCaveat
+      ? TRANSLATION_REVIEW_CAVEAT
+      : undefined,
   };
 }
