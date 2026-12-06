@@ -23,6 +23,9 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
   - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
 - **Actionable Guidance & Follow-Up Advisor:**
   - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
+- **Multilingual Scam Detection & Localized Safety Assistant:**
+  - Automatically detects **English**, **Hindi**, **Kannada**, **Tamil**, **Telugu**, and code-mixed formats (**Hinglish**, **Kannada-English**, **Tamil-English**, **Telugu-English**) without misclassifying code-mixed messages as English.
+  - Lets users pick an **Input Language** (`Auto-detect` or explicit) and **Explanation Language** (`English`, `Hindi`, `Kannada`, `Tamil`, `Telugu`), keeping original verbatim suspicious excerpts intact alongside side-by-side text translations and localized safety instructions.
 - **Scam Intelligence & Security Analytics Dashboard:**
   - Transforms local browser check history (`localStorage`) into interactive charts (`recharts`) for risk distribution, scam category counts, daily analysis trends, and content-type comparisons.
   - Tracks user activity insights (recent high-risk findings, most analyzed channels, and persisted completed safety actions) without exposing private message content.
@@ -61,6 +64,7 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │   ├── analysisEngine.ts            # Prompt builder, Gemini schema, sender forensics, calibration & validation
 │   ├── emailForensics.ts            # RFC header/source parser, SPF/DKIM/DMARC evaluator, attachment metadata checks
 │   ├── incidentResponseEngine.ts    # Incident severity calibration, secret redaction, baseline emergency guidance
+│   ├── multilingualDetector.ts      # Script + Romanized code-mixed language detection across 5 Indian languages
 │   ├── qrScanner.ts                 # Multi-QR image decoder, payment URI & UPI inspector, QR risk classifier
 │   └── urlIntelligence.ts           # PSL domain parser, brand impersonation, SSRF/DNS-rebinding guards, threat intel
 ├── src/
@@ -88,6 +92,7 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │   ├── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
 │   ├── emailForensics.test.ts       # Unit tests for email headers, auth parsing, spoofing, and attachments
 │   ├── incidentResponse.test.ts     # Unit tests for 7 incident scenarios, severity calibration, and secret redaction
+│   ├── multilingualDetector.test.ts # Unit tests for Hindi/Kannada/Tamil/Telugu, code-mixed formats, and translations
 │   ├── qrScanner.test.ts            # Unit tests for QR image validation, multi-QR decoding, URL & UPI scanning
 │   ├── scamAnalytics.test.ts        # Unit tests for analytics aggregation, filtering, and privacy-safe CSV export
 │   └── urlIntelligence.test.ts      # Unit tests for PSL parsing, impersonation, SSRF protection, and redirects
