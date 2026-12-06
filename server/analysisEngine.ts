@@ -8,6 +8,7 @@ import { Type } from "@google/genai";
 import type {
   ActionStep,
   ConfidenceLevel,
+  EmailForensicReport,
   EvidenceStrength,
   InputChannel,
   PsychologicalTactic,
@@ -427,6 +428,7 @@ export interface BuildPromptInput {
   hasImage: boolean;
   urlInspections: UrlInspection[];
   senderInspection: SenderInspection;
+  emailForensics?: EmailForensicReport;
 }
 
 /**
@@ -467,6 +469,23 @@ export function buildAnalysisPrompt(input: BuildPromptInput): string {
         ? "No structural anomalies detected in sender syntax."
         : "No sender information provided.";
 
+  const emailSummary = input.emailForensics
+    ? [
+        `  - Sender Identity: ${input.emailForensics.senderIdentity.summary}`,
+        `  - Reply-To Mismatch: ${input.emailForensics.senderIdentity.replyToMismatch ? `Yes (${input.emailForensics.senderIdentity.replyToAddress})` : "No"}`,
+        `  - Authentication: ${input.emailForensics.authentication.results.map((r) => `${r.mechanism}=${r.status}`).join(", ")}`,
+        input.emailForensics.headerFlags.length > 0
+          ? `  - Header Flags: ${input.emailForensics.headerFlags.join("; ")}`
+          : null,
+        input.emailForensics.attachments.length > 0
+          ? `  - Attachments: ${input.emailForensics.attachments.map((a) => `${a.filename} [${a.riskLevel}]`).join("; ")}`
+          : null,
+        "  - Note: Do not label an email fraudulent on a Reply-To mismatch alone, and never assume passing SPF/DKIM/DMARC guarantees legitimacy.",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : null;
+
   return [
     "Analyze the untrusted user submission below for potential scams, phishing, social engineering, or benign legitimate communication.",
     "",
@@ -482,6 +501,7 @@ export function buildAnalysisPrompt(input: BuildPromptInput): string {
     "Deterministic Technical Pre-Checks (computed safely without opening links):",
     `- URL Forensics:\n${urlContextSummary}`,
     `- Sender Forensics: ${senderSummary}`,
+    emailSummary ? `- Email Header & Attachment Forensics:\n${emailSummary}` : null,
     "",
     "Detection Scope (evaluate across all 14 scam families):",
     SCAM_DETECTION_CATEGORIES.map((c, idx) => `  ${idx + 1}. ${c}`).join("\n"),
@@ -591,6 +611,7 @@ export interface ValidationContext {
   hasScreenshot: boolean;
   urlInspections: UrlInspection[];
   senderInspection: SenderInspection;
+  emailForensics?: EmailForensicReport;
 }
 
 /**
@@ -762,20 +783,47 @@ export function validateAndCalibrateAnalysis(
     0
   );
   const senderFlagCount = ctx.senderInspection.flags.length;
-  const totalThreatIndicators =
-    redFlags.length + psychologicalTactics.length + urlFlagCount + senderFlagCount;
+  const emailAuthFailures =
+    ctx.emailForensics?.authentication.results.filter(
+      (r) => r.status === "Fail"
+    ).length ?? 0;
+  const emailRiskyAttachments =
+    ctx.emailForensics?.attachments.filter((a) => a.riskLevel === "High")
+      .length ?? 0;
+  const emailDomainIssues =
+    ctx.emailForensics?.senderIdentity.domainIssues.length ?? 0;
 
-  // Guardrail 1: If no concrete red flags, psychological tactics, or technical URL/sender flags exist,
+  const totalThreatIndicators =
+    redFlags.length +
+    psychologicalTactics.length +
+    urlFlagCount +
+    senderFlagCount +
+    emailAuthFailures +
+    emailRiskyAttachments +
+    emailDomainIssues;
+
+  // Guardrail 1: If no concrete red flags, psychological tactics, or technical URL/sender/email flags exist,
   // prevent over-scoring benign or sparse submissions as High Risk.
   if (totalThreatIndicators === 0 && !ctx.hasScreenshot && riskScore > 30) {
     riskScore = safetySignals.length > 0 ? 15 : 28;
   }
 
-  // Guardrail 2: If deterministic URL/sender forensics or High severity flags exist,
+  // Guardrail 2: If deterministic URL/sender/email forensics or High severity flags exist,
   // ensure riskScore isn't understated as completely risk-free.
   const hasHighSeverityFlag = redFlags.some((f) => f.severity === "High");
-  if ((hasHighSeverityFlag || urlFlagCount >= 2) && riskScore < 45) {
-    riskScore = Math.max(riskScore, hasHighSeverityFlag && urlFlagCount >= 1 ? 72 : 50);
+  if (
+    (hasHighSeverityFlag ||
+      urlFlagCount >= 2 ||
+      emailAuthFailures >= 1 ||
+      emailRiskyAttachments >= 1) &&
+    riskScore < 45
+  ) {
+    riskScore = Math.max(
+      riskScore,
+      hasHighSeverityFlag && (urlFlagCount >= 1 || emailAuthFailures >= 1)
+        ? 72
+        : 50
+    );
   }
 
   const verdict = deriveVerdictFromScore(riskScore);
