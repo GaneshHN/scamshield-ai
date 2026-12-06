@@ -1,12 +1,41 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Header, AppView } from "./components/Header";
 import { SubmissionPanel } from "./components/SubmissionPanel";
 import { AssessmentReport } from "./components/AssessmentReport";
-import { TacticsLibrary } from "./components/TacticsLibrary";
-import { HistoryView } from "./components/HistoryView";
-import { RecoveryAssistant } from "./components/RecoveryAssistant";
-import { QrScannerView } from "./components/QrScannerView";
-import { ScamIntelligenceDashboard } from "./components/ScamIntelligenceDashboard";
+
+const TacticsLibrary = lazy(() =>
+  import("./components/TacticsLibrary").then((m) => ({
+    default: m.TacticsLibrary,
+  }))
+);
+const HistoryView = lazy(() =>
+  import("./components/HistoryView").then((m) => ({ default: m.HistoryView }))
+);
+const RecoveryAssistant = lazy(() =>
+  import("./components/RecoveryAssistant").then((m) => ({
+    default: m.RecoveryAssistant,
+  }))
+);
+const QrScannerView = lazy(() =>
+  import("./components/QrScannerView").then((m) => ({
+    default: m.QrScannerView,
+  }))
+);
+const ScamIntelligenceDashboard = lazy(() =>
+  import("./components/ScamIntelligenceDashboard").then((m) => ({
+    default: m.ScamIntelligenceDashboard,
+  }))
+);
+
+function ViewLoadingFallback() {
+  return (
+    <div className="border border-white/10 rounded-[6px] bg-[#0f1012]/80 p-8 animate-pulse space-y-3">
+      <div className="h-4 w-36 bg-white/10 rounded" />
+      <div className="h-7 w-72 bg-white/10 rounded" />
+      <div className="h-24 w-full bg-white/5 rounded" />
+    </div>
+  );
+}
 import {
   AnalysisRecord,
   EmailForensicInput,
@@ -312,7 +341,9 @@ export default function App() {
           }}
         >
           <div className="max-w-[1280px] mx-auto">
-            <QrScannerView />
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <QrScannerView />
+            </Suspense>
           </div>
         </main>
       )}
@@ -325,7 +356,9 @@ export default function App() {
           }}
         >
           <div className="max-w-[1280px] mx-auto">
-            <RecoveryAssistant initialContextSummary={recoveryContextSummary} />
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <RecoveryAssistant initialContextSummary={recoveryContextSummary} />
+            </Suspense>
           </div>
         </main>
       )}
@@ -338,13 +371,15 @@ export default function App() {
           }}
         >
           <div className="max-w-[1280px] mx-auto">
-            <ScamIntelligenceDashboard
-              records={history}
-              completedActionKeys={completedActionKeys}
-              onOpenRecord={handleOpenHistoryRecord}
-              onStartCheck={() => setActiveView("analyzer")}
-              onTestScenario={handleLoadScenario}
-            />
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <ScamIntelligenceDashboard
+                records={history}
+                completedActionKeys={completedActionKeys}
+                onOpenRecord={handleOpenHistoryRecord}
+                onStartCheck={() => setActiveView("analyzer")}
+                onTestScenario={handleLoadScenario}
+              />
+            </Suspense>
           </div>
         </main>
       )}
@@ -357,7 +392,9 @@ export default function App() {
           }}
         >
           <div className="max-w-[1200px] mx-auto">
-            <TacticsLibrary onTestScenario={handleLoadScenario} />
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <TacticsLibrary onTestScenario={handleLoadScenario} />
+            </Suspense>
           </div>
         </main>
       )}
@@ -370,13 +407,15 @@ export default function App() {
           }}
         >
           <div className="max-w-[1200px] mx-auto">
-            <HistoryView
-              records={history}
-              onOpenRecord={handleOpenHistoryRecord}
-              onDeleteRecord={handleDeleteHistoryRecord}
-              onClearHistory={handleClearHistory}
-              onStartCheck={() => setActiveView("analyzer")}
-            />
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <HistoryView
+                records={history}
+                onOpenRecord={handleOpenHistoryRecord}
+                onDeleteRecord={handleDeleteHistoryRecord}
+                onClearHistory={handleClearHistory}
+                onStartCheck={() => setActiveView("analyzer")}
+              />
+            </Suspense>
           </div>
         </main>
       )}
