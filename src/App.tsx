@@ -11,7 +11,9 @@ import {
   AnalysisRecord,
   EmailForensicInput,
   InputChannel,
+  InputLanguagePreference,
   SampleScenario,
+  SupportedLanguageCode,
 } from "./types";
 
 const STORAGE_KEY = "veritycheck_history_v1";
@@ -62,6 +64,10 @@ export default function App() {
   const [subject, setSubject] = useState("");
   const [image, setImage] = useState<UploadedImage | null>(null);
   const [emailMeta, setEmailMeta] = useState<EmailForensicInput>({});
+  const [inputLanguage, setInputLanguage] =
+    useState<InputLanguagePreference>("auto");
+  const [explanationLanguage, setExplanationLanguage] =
+    useState<SupportedLanguageCode>("en");
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -150,6 +156,8 @@ export default function App() {
           senderInfo,
           subject,
           emailMeta: channel === "email" ? emailMeta : undefined,
+          inputLanguage,
+          explanationLanguage,
           image: image
             ? {
                 mimeType: image.mimeType,
@@ -265,6 +273,10 @@ export default function App() {
               onImageChange={setImage}
               emailMeta={emailMeta}
               onEmailMetaChange={setEmailMeta}
+              inputLanguage={inputLanguage}
+              onInputLanguageChange={setInputLanguage}
+              explanationLanguage={explanationLanguage}
+              onExplanationLanguageChange={setExplanationLanguage}
               onLoadScenario={handleLoadScenario}
               onSubmit={handleAnalyze}
               onClear={handleClear}
