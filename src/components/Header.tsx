@@ -2,6 +2,7 @@ import React from "react";
 
 export type AppView =
   | "analyzer"
+  | "demo"
   | "qr"
   | "recovery"
   | "intelligence"
@@ -27,6 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const navItems: Array<{ id: AppView; label: string }> = [
     { id: "analyzer", label: "Analyzer" },
+    { id: "demo", label: "Demo Mode" },
     { id: "qr", label: "QR Scanner" },
     { id: "recovery", label: "Scam Recovery Assistant" },
     { id: "intelligence", label: "Scam Intelligence" },
