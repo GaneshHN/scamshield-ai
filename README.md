@@ -23,6 +23,10 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
   - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
 - **Actionable Guidance & Follow-Up Advisor:**
   - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
+- **Scam Intelligence & Security Analytics Dashboard:**
+  - Transforms local browser check history (`localStorage`) into interactive charts (`recharts`) for risk distribution, scam category counts, daily analysis trends, and content-type comparisons.
+  - Tracks user activity insights (recent high-risk findings, most analyzed channels, and persisted completed safety actions) without exposing private message content.
+  - Supports filters (`Last 7 Days`, `Last 30 Days`, `All Time`, `Category`, `Risk Level`) and privacy-safe CSV summary export (excluding private message text).
 - **QR Code Scam & Phishing Detection (`POST /api/scan-qr`):**
   - Supports PNG, JPEG, and WebP QR code uploads (up to 5 MB) with file size, MIME, and dimension validation.
   - Decodes single or multiple QR codes per image (`sharp` + `jsQR`) without executing embedded instructions or navigating to destinations.
@@ -65,17 +69,19 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │   ├── index.css                    # Tailwind CSS v4 theme and base dark styling
 │   ├── types.ts                     # Shared TypeScript interfaces for analyses, URL intel, and incident recovery
 │   ├── utils/
-│   │   └── incidentReport.ts        # Incident scenario definitions & secret-redacted incident report formatter
+│   │   ├── incidentReport.ts        # Incident scenario definitions & secret-redacted incident report formatter
+│   │   └── scamAnalytics.ts         # Local history aggregation, filtering, and privacy-safe CSV export helpers
 │   ├── data/
 │   │   └── scamReference.ts         # Built-in test scenarios and Scam Tactics Library content
 │   └── components/
-│       ├── Header.tsx               # Primary navigation header (Analyzer, QR Scanner, Recovery, Tactics, History)
+│       ├── Header.tsx               # Primary navigation header (Analyzer, QR Scanner, Recovery, Intelligence, Tactics, History)
 │       ├── SubmissionPanel.tsx      # Multi-channel submission form, screenshot uploader, quick scenarios
 │       ├── AssessmentReport.tsx     # Explainable risk report, phrase highlighting, breakdown, and follow-up UI
 │       ├── EmailForensicsPanel.tsx  # Sender identity, SPF/DKIM/DMARC cards, headers, and attachment warnings UI
 │       ├── WebsiteIntelligencePanel.tsx # Visual domain structure diagram, threat intel, and redirect chain UI
 │       ├── QrScannerView.tsx        # QR image upload, preview, payment URI details, and QR findings UI
 │       ├── RecoveryAssistant.tsx    # Calm emergency-response intake, interactive checklist, and incident report UI
+│       ├── ScamIntelligenceDashboard.tsx # Recharts security analytics dashboard, filters, and CSV export UI
 │       ├── TacticsLibrary.tsx       # Educational scam pattern reference cards
 │       └── HistoryView.tsx          # Searchable/filterable local check archive
 ├── tests/
@@ -83,6 +89,7 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 │   ├── emailForensics.test.ts       # Unit tests for email headers, auth parsing, spoofing, and attachments
 │   ├── incidentResponse.test.ts     # Unit tests for 7 incident scenarios, severity calibration, and secret redaction
 │   ├── qrScanner.test.ts            # Unit tests for QR image validation, multi-QR decoding, URL & UPI scanning
+│   ├── scamAnalytics.test.ts        # Unit tests for analytics aggregation, filtering, and privacy-safe CSV export
 │   └── urlIntelligence.test.ts      # Unit tests for PSL parsing, impersonation, SSRF protection, and redirects
 ├── index.html                       # HTML shell and font imports
 ├── metadata.json                    # App metadata
