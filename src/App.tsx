@@ -5,6 +5,7 @@ import { AssessmentReport } from "./components/AssessmentReport";
 import { TacticsLibrary } from "./components/TacticsLibrary";
 import { HistoryView } from "./components/HistoryView";
 import { RecoveryAssistant } from "./components/RecoveryAssistant";
+import { QrScannerView } from "./components/QrScannerView";
 import {
   AnalysisRecord,
   EmailForensicInput,
@@ -250,6 +251,19 @@ export default function App() {
               onLoadScenario={handleLoadScenario}
               onOpenRecovery={handleOpenRecovery}
             />
+          </div>
+        </main>
+      )}
+
+      {activeView === "qr" && (
+        <main
+          className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+          style={{
+            background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+          }}
+        >
+          <div className="max-w-[1280px] mx-auto">
+            <QrScannerView />
           </div>
         </main>
       )}
