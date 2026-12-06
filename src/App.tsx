@@ -5,7 +5,12 @@ import { AssessmentReport } from "./components/AssessmentReport";
 import { TacticsLibrary } from "./components/TacticsLibrary";
 import { HistoryView } from "./components/HistoryView";
 import { RecoveryAssistant } from "./components/RecoveryAssistant";
-import { AnalysisRecord, InputChannel, SampleScenario } from "./types";
+import {
+  AnalysisRecord,
+  EmailForensicInput,
+  InputChannel,
+  SampleScenario,
+} from "./types";
 
 const STORAGE_KEY = "veritycheck_history_v1";
 
@@ -40,6 +45,7 @@ export default function App() {
   const [senderInfo, setSenderInfo] = useState("");
   const [subject, setSubject] = useState("");
   const [image, setImage] = useState<UploadedImage | null>(null);
+  const [emailMeta, setEmailMeta] = useState<EmailForensicInput>({});
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -62,6 +68,7 @@ export default function App() {
     setSenderInfo("");
     setSubject("");
     setImage(null);
+    setEmailMeta({});
     setErrorMessage(null);
   };
 
@@ -80,12 +87,20 @@ export default function App() {
     setSenderInfo(scenario.senderInfo ?? "");
     setSubject(scenario.subject ?? "");
     setImage(null);
+    setEmailMeta({});
     setErrorMessage(null);
   };
 
   /** Submits the current payload (and optional screenshot) to POST /api/analyze. */
   const handleAnalyze = async () => {
-    if (!content.trim() && !image) {
+    const hasEmailPayload = Boolean(
+      channel === "email" &&
+        (emailMeta.rawEmailSource?.trim() ||
+          emailMeta.rawHeaders?.trim() ||
+          emailMeta.senderAddress?.trim() ||
+          (emailMeta.attachments?.length ?? 0) > 0)
+    );
+    if (!content.trim() && !image && !hasEmailPayload) {
       setErrorMessage(
         "Please enter a message, URL, email, or upload a screenshot."
       );
@@ -104,6 +119,7 @@ export default function App() {
           content,
           senderInfo,
           subject,
+          emailMeta: channel === "email" ? emailMeta : undefined,
           image: image
             ? {
                 mimeType: image.mimeType,
@@ -124,12 +140,23 @@ export default function App() {
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         channel,
-        content,
-        senderInfo: senderInfo || undefined,
-        subject: subject || undefined,
+        content:
+          content ||
+          (payload.emailForensics?.extractedBodyPreview
+            ? payload.emailForensics.extractedBodyPreview
+            : ""),
+        senderInfo:
+          senderInfo ||
+          (payload.emailForensics?.senderIdentity?.senderAddress &&
+          payload.emailForensics.senderIdentity.senderAddress !== "(not provided)"
+            ? payload.emailForensics.senderIdentity.senderAddress
+            : undefined),
+        subject:
+          subject || payload.emailForensics?.extractedSubject || undefined,
         hasScreenshot: Boolean(image),
         analysis: payload.analysis,
         urlInspections: payload.urlInspections ?? [],
+        emailForensics: payload.emailForensics,
         analyzedAt: payload.analyzedAt ?? new Date().toISOString(),
       };
 
@@ -200,6 +227,8 @@ export default function App() {
               onSubjectChange={setSubject}
               image={image}
               onImageChange={setImage}
+              emailMeta={emailMeta}
+              onEmailMetaChange={setEmailMeta}
               onLoadScenario={handleLoadScenario}
               onSubmit={handleAnalyze}
               onClear={handleClear}
