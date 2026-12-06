@@ -198,6 +198,7 @@ export interface AnalysisRecord {
   hasScreenshot?: boolean;
   analysis: ScamAnalysis;
   urlInspections: UrlInspection[];
+  emailForensics?: EmailForensicReport;
   analyzedAt: string;
 }
 
@@ -265,4 +266,71 @@ export interface IncidentResponsePlan {
   reportingResources: ReportingResource[];
   disclaimer: string;
   generatedAt: string;
+}
+
+export interface EmailAttachmentMetadata {
+  filename: string;
+  mimeType?: string;
+  sizeBytes?: number;
+}
+
+export interface EmailForensicInput {
+  displayName?: string;
+  senderAddress?: string;
+  replyToAddress?: string;
+  rawHeaders?: string;
+  rawEmailSource?: string;
+  attachments?: EmailAttachmentMetadata[];
+}
+
+export type EmailAuthStatus =
+  | "Pass"
+  | "Fail"
+  | "Neutral"
+  | "None"
+  | "Unknown"
+  | "Not Provided";
+
+export interface EmailAuthResult {
+  mechanism: "SPF" | "DKIM" | "DMARC";
+  status: EmailAuthStatus;
+  evidence: string;
+}
+
+export interface AttachmentWarning {
+  filename: string;
+  extension: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  riskLevel: "High" | "Medium" | "Low";
+  warnings: string[];
+}
+
+export interface EmailForensicReport {
+  senderIdentity: {
+    displayName: string;
+    senderAddress: string;
+    senderDomain: string;
+    replyToAddress: string;
+    replyToDomain: string;
+    replyToMismatch: boolean;
+    displayNameImpersonation: boolean;
+    domainIssues: string[];
+    summary: string;
+  };
+  authentication: {
+    results: EmailAuthResult[];
+    rawAuthenticationResults?: string;
+    returnPath?: string;
+    messageId?: string;
+    replyToHeader?: string;
+    receivedHopCount: number;
+    receivedSummary: string[];
+    caveatNote: string;
+  };
+  attachments: AttachmentWarning[];
+  headerFlags: string[];
+  extractedSubject?: string;
+  extractedBodyPreview?: string;
+  parsedFromRawSource: boolean;
 }
