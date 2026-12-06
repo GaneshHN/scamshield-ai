@@ -52,16 +52,87 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const BASE64_PATTERN = /^[A-Za-z0-9+/=\s]+$/;
 
-// Initialize server-side Gemini SDK client (API key is never exposed to the browser).
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      "User-Agent": "aistudio-build",
+export interface AiClientLike {
+  models: {
+    generateContent(params: unknown): Promise<{ text?: string }>;
+  };
+}
+
+function createDefaultAiClient(): AiClientLike {
+  return new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
     },
-  },
-});
+  }) as unknown as AiClientLike;
+}
+
+/** Validates Base64 syntax and decoded byte length (<= 5 MB) for uploaded images. */
+function validateBase64Payload(
+  data: string
+): { valid: boolean; reason?: string } {
+  if (!data || data.length > 7_500_000) {
+    return {
+      valid: false,
+      reason: "Image exceeds the 5 MB limit. Please upload a smaller image.",
+    };
+  }
+  if (!BASE64_PATTERN.test(data)) {
+    return { valid: false, reason: "Invalid Base64 image encoding." };
+  }
+  const decoded = Buffer.from(data, "base64");
+  if (decoded.length === 0 || decoded.length > MAX_IMAGE_BYTES) {
+    return {
+      valid: false,
+      reason: "Image must be non-empty and 5 MB or smaller.",
+    };
+  }
+  return { valid: true };
+}
+
+/** In-memory sliding-window rate limiter protecting /api/* routes against abuse. */
+export function createRateLimiter(options: {
+  windowMs?: number;
+  maxRequests?: number;
+} = {}) {
+  const windowMs = options.windowMs ?? (Number(process.env.RATE_LIMIT_WINDOW_MS) || 60_000);
+  const maxRequests = options.maxRequests ?? (Number(process.env.RATE_LIMIT_MAX) || 60);
+  const buckets = new Map<string, number[]>();
+
+  return (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || "unknown";
+    const recent = (buckets.get(key) ?? []).filter((ts) => now - ts < windowMs);
+
+    if (recent.length >= maxRequests) {
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((recent[0] + windowMs - now) / 1000)
+      );
+      res.setHeader("Retry-After", String(retryAfterSec));
+      res.setHeader("X-RateLimit-Limit", String(maxRequests));
+      res.setHeader("X-RateLimit-Remaining", "0");
+      return res.status(429).json({
+        error: "Too many requests. Please wait a moment before trying again.",
+      });
+    }
+
+    recent.push(now);
+    buckets.set(key, recent);
+    res.setHeader("X-RateLimit-Limit", String(maxRequests));
+    res.setHeader("X-RateLimit-Remaining", String(Math.max(0, maxRequests - recent.length)));
+    return next();
+  };
+}
 
 /** Maps Gemini SDK / HTTP errors into safe, user-friendly status codes and messages. */
 function formatGeminiError(err: unknown): { status: number; message: string } {
@@ -93,15 +164,59 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
   };
 }
 
-async function startServer() {
+export interface CreateAppOptions {
+  serveFrontend?: boolean;
+  rateLimitMax?: number;
+  rateLimitWindowMs?: number;
+  aiClient?: AiClientLike;
+}
+
+export async function createApp(options: CreateAppOptions = {}) {
   // Express JSON body limit allows ~5 MB binary screenshots encoded in Base64 (~6.7-7.5M chars).
   const app = express();
+  app.disable("x-powered-by");
+
+  const ai = options.aiClient ?? createDefaultAiClient();
+  const hasAiConfigured = () =>
+    Boolean(options.aiClient || process.env.GEMINI_API_KEY);
+
+  // Baseline security headers for API & SPA responses
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()"
+    );
+    next();
+  });
+
   app.use(express.json({ limit: "10mb" }));
+  app.use(
+    "/api",
+    createRateLimiter({
+      windowMs: options.rateLimitWindowMs,
+      maxRequests: options.rateLimitMax,
+    })
+  );
+
+  // Service health check (never exposes API keys or secrets).
+  app.get("/api/health", (_req, res) => {
+    res.json({
+      status: "ok",
+      geminiConfigured: hasAiConfigured(),
+      safeBrowsingConfigured: Boolean(
+        process.env.GOOGLE_SAFE_BROWSING_API_KEY ||
+          process.env.GOOGLE_WEB_RISK_API_KEY
+      ),
+    });
+  });
 
   // Primary multi-modal scam assessment endpoint.
   app.post("/api/analyze", async (req, res) => {
     try {
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasAiConfigured()) {
         return res.status(500).json({
           error:
             "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
@@ -134,13 +249,11 @@ async function startServer() {
               "Unsupported image format. Please upload a PNG, JPEG, or WebP screenshot.",
           });
         }
-        if (data.length > 7_500_000) {
-          return res.status(400).json({
-            error:
-              "Screenshot exceeds the 5 MB limit. Please upload a smaller image.",
-          });
-        }
         if (data.length > 0) {
+          const b64Check = validateBase64Payload(data);
+          if (!b64Check.valid) {
+            return res.status(400).json({ error: b64Check.reason });
+          }
           validImage = { mimeType, data };
         }
       }
@@ -383,9 +496,10 @@ async function startServer() {
             "Unsupported image format. Please upload a PNG, JPEG, or WebP QR image.",
         });
       }
-      if (!data || data.length > 7_500_000) {
+      const qrB64Check = validateBase64Payload(data);
+      if (!data || !qrB64Check.valid) {
         return res.status(400).json({
-          error: "QR image must be non-empty and 5 MB or smaller.",
+          error: qrB64Check.reason ?? "QR image must be non-empty and 5 MB or smaller.",
         });
       }
 
@@ -408,7 +522,7 @@ async function startServer() {
       if (
         result.decodingStatus === "Decoded" &&
         result.findings.length > 0 &&
-        process.env.GEMINI_API_KEY
+        hasAiConfigured()
       ) {
         try {
           const qrSummaryPrompt = [
@@ -453,7 +567,7 @@ async function startServer() {
     res: express.Response
   ) {
     try {
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasAiConfigured()) {
         return res.status(500).json({
           error:
             "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
@@ -512,7 +626,7 @@ async function startServer() {
         return handleIncidentResponse(req, res);
       }
 
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasAiConfigured()) {
         return res.status(500).json({
           error:
             "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
@@ -576,24 +690,33 @@ async function startServer() {
   });
 
   // Serve Vite HMR middleware in development, or prebuilt static SPA assets in production.
-  if (process.env.NODE_ENV !== "production") {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, "dist");
-    app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+  if (options.serveFrontend !== false) {
+    if (process.env.NODE_ENV !== "production") {
+      const { createServer: createViteServer } = await import("vite");
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: "spa",
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.resolve(__dirname, "dist");
+      app.use(express.static(distPath));
+      app.get("*", (_req, res) => {
+        res.sendFile(path.join(distPath, "index.html"));
+      });
+    }
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp({ serveFrontend: true });
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`VerityCheck server listening on http://localhost:${PORT}`);
   });
 }
 
-startServer();
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  startServer();
+}
