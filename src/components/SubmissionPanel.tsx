@@ -175,8 +175,10 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
         emailMeta?.senderAddress?.trim() ||
         (emailMeta?.attachments?.length ?? 0) > 0)
   );
+  const isOverContentLimit = content.length > 15000;
   const canSubmit =
     (content.trim().length > 0 || image !== null || hasEmailMetaPayload) &&
+    !isOverContentLimit &&
     !isAnalyzing;
 
   const updateEmailMeta = (patch: Partial<EmailForensicInput>) => {
@@ -358,8 +360,10 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
             <div className="border border-white/10 rounded-[4px] bg-white/[0.02] p-3 space-y-3">
               <button
                 type="button"
+                aria-expanded={showAdvancedEmail}
+                aria-controls="advanced-email-forensics-fields"
                 onClick={() => setShowAdvancedEmail((prev) => !prev)}
-                className="w-full flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-[#3b82f6] font-bold cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-[#3b82f6] font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] rounded"
               >
                 <span>
                   Email Headers, Reply-To &amp; Attachments (Optional)
@@ -372,7 +376,10 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
               </button>
 
               {showAdvancedEmail && (
-                <div className="space-y-3 pt-2 border-t border-white/10">
+                <div
+                  id="advanced-email-forensics-fields"
+                  className="space-y-3 pt-2 border-t border-white/10"
+                >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label
@@ -466,17 +473,19 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
                     <div className="flex gap-1.5">
                       <input
                         type="text"
+                        aria-label="Attachment filename"
                         value={manualAttachmentName}
                         onChange={(e) => setManualAttachmentName(e.target.value)}
                         placeholder="Filename (e.g. invoice.pdf.exe)"
-                        className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
+                        className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/40 focus:outline-none focus:border-[#3b82f6]"
                       />
                       <input
                         type="text"
+                        aria-label="Attachment MIME type (optional)"
                         value={manualAttachmentMime}
                         onChange={(e) => setManualAttachmentMime(e.target.value)}
                         placeholder="MIME (optional)"
-                        className="w-28 px-2.5 py-1.5 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
+                        className="w-28 px-2.5 py-1.5 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/40 focus:outline-none focus:border-[#3b82f6]"
                       />
                       <button
                         type="button"
@@ -537,7 +546,11 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
                 ? "Context Payload (Optional)"
                 : "Content Payload"}
           </label>
-          <span className="font-mono text-[11px] text-[#f8f9fa]/55 tabular-nums">
+          <span
+            className={`font-mono text-[11px] tabular-nums ${
+              isOverContentLimit ? "text-red-400 font-bold" : "text-[#f8f9fa]/55"
+            }`}
+          >
             {content.length.toLocaleString()} / 15,000
           </span>
         </div>
@@ -555,13 +568,22 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
         ) : (
           <textarea
             id="scam-content-input"
+            aria-describedby="content-limit-helper"
             rows={channel === "screenshot" ? 3 : 6}
             value={content}
             onChange={(e) => onContentChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={PLACEHOLDERS[channel]}
-            className="w-full px-3.5 py-3 text-sm leading-relaxed bg-white/[0.03] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 resize-y focus:outline-none focus:border-[#3b82f6]"
+            className="w-full px-3.5 py-3 text-sm leading-relaxed bg-white/[0.03] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/40 resize-y focus:outline-none focus:border-[#3b82f6]"
           />
+        )}
+        <p id="content-limit-helper" className="sr-only">
+          Maximum 15,000 characters. Press Control Enter or Command Enter to analyze.
+        </p>
+        {isOverContentLimit && (
+          <p role="alert" className="mt-1.5 text-xs text-red-400">
+            Submission text exceeds the 15,000-character limit. Please shorten it before analyzing.
+          </p>
         )}
       </div>
 
