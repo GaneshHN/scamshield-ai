@@ -16,6 +16,7 @@ interface HistoryViewProps {
   onDeleteRecord: (id: string) => void;
   onClearHistory: () => void;
   onStartCheck: () => void;
+  onOpenDemoMode?: () => void;
 }
 
 type VerdictFilter = "all" | "high" | "suspicious" | "safe";
@@ -65,6 +66,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onDeleteRecord,
   onClearHistory,
   onStartCheck,
+  onOpenDemoMode,
 }) => {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<VerdictFilter>("all");
@@ -108,17 +110,29 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#f8f9fa]">
           No recent checks yet
         </h1>
-        <p className="mt-3 text-sm text-[#f8f9fa]/65 leading-relaxed">
-          Every message, email, URL, or screenshot you analyze is saved locally in your
-          browser so you can revisit the risk breakdown and action checklist anytime.
+        <p className="mt-3 text-sm text-[#f8f9fa]/70 leading-relaxed">
+          Every message, email, URL, or offer you analyze is saved only inside this
+          browser&apos;s local storage (never uploaded as a permanent archive, and binary
+          screenshots are excluded). Clear or delete items anytime.
         </p>
-        <button
-          type="button"
-          onClick={onStartCheck}
-          className="mt-6 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-[4px] transition-colors cursor-pointer"
-        >
-          Analyze Your First Item
-        </button>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onStartCheck}
+            className="px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-[4px] transition-colors cursor-pointer"
+          >
+            Analyze Your First Item
+          </button>
+          {onOpenDemoMode && (
+            <button
+              type="button"
+              onClick={onOpenDemoMode}
+              className="px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#f8f9fa] bg-white/[0.06] border border-white/15 hover:bg-white/10 rounded-[4px] transition-colors cursor-pointer"
+            >
+              Try Guided Demo Mode
+            </button>
+          )}
+        </div>
       </section>
     );
   }
