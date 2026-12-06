@@ -9,8 +9,17 @@ import {
   X,
   SearchCheck,
   RotateCcw,
+  ChevronDown,
+  ChevronUp,
+  Paperclip,
+  Plus,
 } from "lucide-react";
-import { InputChannel, SampleScenario } from "../types";
+import {
+  EmailAttachmentMetadata,
+  EmailForensicInput,
+  InputChannel,
+  SampleScenario,
+} from "../types";
 import { SAMPLE_SCENARIOS } from "../data/scamReference";
 
 interface UploadedImage {
@@ -31,6 +40,8 @@ interface SubmissionPanelProps {
   onSubjectChange: (value: string) => void;
   image: UploadedImage | null;
   onImageChange: (img: UploadedImage | null) => void;
+  emailMeta?: EmailForensicInput;
+  onEmailMetaChange?: (meta: EmailForensicInput) => void;
   onLoadScenario: (scenario: SampleScenario) => void;
   onSubmit: () => void;
   onClear: () => void;
@@ -78,6 +89,8 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
   onSubjectChange,
   image,
   onImageChange,
+  emailMeta,
+  onEmailMetaChange,
   onLoadScenario,
   onSubmit,
   onClear,
@@ -85,8 +98,12 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
   errorMessage,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const attachmentMetaInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [showAdvancedEmail, setShowAdvancedEmail] = useState(false);
+  const [manualAttachmentName, setManualAttachmentName] = useState("");
+  const [manualAttachmentMime, setManualAttachmentMime] = useState("");
 
   /** Validates screenshot MIME type and 5 MB limit, then extracts raw Base64 for the backend API. */
   const handleFile = (file: File) => {
@@ -141,7 +158,33 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
     }
   };
 
-  const canSubmit = (content.trim().length > 0 || image !== null) && !isAnalyzing;
+  const hasEmailMetaPayload = Boolean(
+    channel === "email" &&
+      (emailMeta?.rawEmailSource?.trim() ||
+        emailMeta?.rawHeaders?.trim() ||
+        emailMeta?.senderAddress?.trim() ||
+        (emailMeta?.attachments?.length ?? 0) > 0)
+  );
+  const canSubmit =
+    (content.trim().length > 0 || image !== null || hasEmailMetaPayload) &&
+    !isAnalyzing;
+
+  const updateEmailMeta = (patch: Partial<EmailForensicInput>) => {
+    if (!onEmailMetaChange) return;
+    onEmailMetaChange({ ...(emailMeta ?? {}), ...patch });
+  };
+
+  const handleAddAttachmentMeta = (att: EmailAttachmentMetadata) => {
+    const existing = emailMeta?.attachments ?? [];
+    updateEmailMeta({ attachments: [...existing, att].slice(0, 10) });
+  };
+
+  const handleRemoveAttachmentMeta = (index: number) => {
+    const existing = emailMeta?.attachments ?? [];
+    updateEmailMeta({
+      attachments: existing.filter((_, idx) => idx !== index),
+    });
+  };
 
   return (
     <section
@@ -238,6 +281,174 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
                 }
                 className="w-full px-3.5 py-2.5 text-sm bg-white/[0.03] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
               />
+            </div>
+          )}
+
+          {channel === "email" && onEmailMetaChange && (
+            <div className="border border-white/10 rounded-[4px] bg-white/[0.02] p-3 space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedEmail((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-[#3b82f6] font-bold cursor-pointer"
+              >
+                <span>
+                  Email Headers, Reply-To &amp; Attachments (Optional)
+                </span>
+                {showAdvancedEmail ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+
+              {showAdvancedEmail && (
+                <div className="space-y-3 pt-2 border-t border-white/10">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="email-display-name"
+                        className="block font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/60 mb-1"
+                      >
+                        Display Name
+                      </label>
+                      <input
+                        id="email-display-name"
+                        type="text"
+                        value={emailMeta?.displayName ?? ""}
+                        onChange={(e) =>
+                          updateEmailMeta({ displayName: e.target.value })
+                        }
+                        placeholder="e.g. PayPal Security"
+                        className="w-full px-3 py-2 text-xs bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="email-reply-to"
+                        className="block font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/60 mb-1"
+                      >
+                        Reply-To Address
+                      </label>
+                      <input
+                        id="email-reply-to"
+                        type="text"
+                        value={emailMeta?.replyToAddress ?? ""}
+                        onChange={(e) =>
+                          updateEmailMeta({ replyToAddress: e.target.value })
+                        }
+                        placeholder="e.g. claims@other-domain.xyz"
+                        className="w-full px-3 py-2 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="email-raw-headers"
+                      className="block font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/60 mb-1"
+                    >
+                      Raw Headers or Pasted Email Source (No Gmail Login Needed)
+                    </label>
+                    <textarea
+                      id="email-raw-headers"
+                      rows={4}
+                      value={emailMeta?.rawEmailSource ?? ""}
+                      onChange={(e) =>
+                        updateEmailMeta({ rawEmailSource: e.target.value })
+                      }
+                      placeholder="Paste Authentication-Results, SPF/DKIM/DMARC, Received, Return-Path headers or full raw email source..."
+                      className="w-full px-3 py-2 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 resize-y focus:outline-none focus:border-[#3b82f6]"
+                    />
+                  </div>
+
+                  {/* Metadata-only Attachment Inspector */}
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/60">
+                        Attachment Metadata (Never Executed)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => attachmentMetaInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#3b82f6] hover:text-blue-400 cursor-pointer"
+                      >
+                        <Paperclip className="w-3 h-3" />
+                        <span>Read File Metadata</span>
+                      </button>
+                      <input
+                        ref={attachmentMetaInputRef}
+                        type="file"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            handleAddAttachmentMeta({
+                              filename: file.name,
+                              mimeType: file.type || undefined,
+                              sizeBytes: file.size,
+                            });
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={manualAttachmentName}
+                        onChange={(e) => setManualAttachmentName(e.target.value)}
+                        placeholder="Filename (e.g. invoice.pdf.exe)"
+                        className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
+                      />
+                      <input
+                        type="text"
+                        value={manualAttachmentMime}
+                        onChange={(e) => setManualAttachmentMime(e.target.value)}
+                        placeholder="MIME (optional)"
+                        className="w-28 px-2.5 py-1.5 text-xs font-mono bg-[#0f1012] border border-white/10 rounded-[4px] text-[#f8f9fa] placeholder:text-[#f8f9fa]/35 focus:outline-none focus:border-[#3b82f6]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!manualAttachmentName.trim()) return;
+                          handleAddAttachmentMeta({
+                            filename: manualAttachmentName.trim(),
+                            mimeType: manualAttachmentMime.trim() || undefined,
+                          });
+                          setManualAttachmentName("");
+                          setManualAttachmentMime("");
+                        }}
+                        className="px-2.5 py-1.5 bg-white/10 hover:bg-white/15 rounded-[4px] text-xs font-mono text-[#f8f9fa] cursor-pointer"
+                        aria-label="Add attachment metadata"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {(emailMeta?.attachments?.length ?? 0) > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {emailMeta?.attachments?.map((att, aIdx) => (
+                          <span
+                            key={aIdx}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white/[0.05] border border-white/15 font-mono text-[11px] text-[#f8f9fa]/85"
+                          >
+                            <span>{att.filename}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAttachmentMeta(aIdx)}
+                              className="text-[#f8f9fa]/50 hover:text-red-400 cursor-pointer"
+                              aria-label={`Remove ${att.filename}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -391,7 +602,7 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
           <span>{isAnalyzing ? "Analyzing Content..." : "Analyze Risk"}</span>
         </button>
 
-        {(content || senderInfo || subject || image) && (
+        {(content || senderInfo || subject || image || hasEmailMetaPayload) && (
           <button
             type="button"
             onClick={onClear}
