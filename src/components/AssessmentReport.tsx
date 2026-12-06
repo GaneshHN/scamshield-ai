@@ -25,6 +25,7 @@ import {
   SampleScenario,
 } from "../types";
 import { SAMPLE_SCENARIOS } from "../data/scamReference";
+import { parseApiJson } from "../utils/api";
 import { WebsiteIntelligencePanel } from "./WebsiteIntelligencePanel";
 import { EmailForensicsPanel } from "./EmailForensicsPanel";
 
@@ -32,54 +33,64 @@ interface AssessmentReportProps {
   record: AnalysisRecord | null;
   isAnalyzing: boolean;
   onLoadScenario: (scenario: SampleScenario) => void;
+  onOpenDemoMode?: () => void;
   onOpenRecovery?: (summary: string) => void;
   completedActionKeys?: Record<string, boolean>;
   onToggleActionKey?: (key: string) => void;
 }
 
-/** Maps overall risk verdict to icon, semantic colors, and plain-language guidance tone. */
-function getVerdictPresentation(verdict: RiskVerdict) {
+/** Maps overall risk verdict to icon, semantic colors, tier label, and plain-language guidance tone. */
+function getVerdictPresentation(verdict: RiskVerdict, confidence?: ConfidenceLevel) {
   switch (verdict) {
     case "High Risk":
       return {
         label: "High Risk",
+        tierSubtitle: "Likely Scam / Phishing",
         icon: ShieldAlert,
         surfaceClass: "bg-red-500/10 border-red-500/30",
         textClass: "text-red-400",
         barClass: "bg-red-500",
         guidanceTone:
-          "Likely scam or phishing attempt — do not engage, reply, or click links.",
+          "Likely scam or phishing attempt — do not engage, reply, share codes, or click links.",
       };
     case "Suspicious":
       return {
         label: "Suspicious",
+        tierSubtitle: "Warning Indicators Present",
         icon: AlertTriangle,
         surfaceClass: "bg-amber-500/10 border-amber-500/30",
         textClass: "text-amber-400",
         barClass: "bg-amber-400",
         guidanceTone:
-          "Multiple warning signs detected — verify independently before acting.",
+          "Multiple warning signs detected — verify independently through an official app or website before acting.",
       };
     case "Low Risk":
       return {
         label: "Low Risk",
+        tierSubtitle:
+          confidence === "Low"
+            ? "Inconclusive / Limited Context"
+            : "Low Caution Advised",
         icon: Shield,
         surfaceClass: "bg-blue-500/10 border-blue-500/25",
         textClass: "text-blue-400",
         barClass: "bg-[#3b82f6]",
         guidanceTone:
-          "Minor caution advised — confirm sender identity if unexpected.",
+          confidence === "Low"
+            ? "Inconclusive due to limited context — verify the sender independently before acting."
+            : "Minor caution advised — confirm sender identity if the message was unexpected.",
       };
     case "Safe":
     default:
       return {
         label: "Safe",
+        tierSubtitle: "Likely Legitimate",
         icon: ShieldCheck,
         surfaceClass: "bg-emerald-500/10 border-emerald-500/30",
         textClass: "text-emerald-400",
         barClass: "bg-emerald-500",
         guidanceTone:
-          "No deceptive patterns detected — standard safe browsing habits apply.",
+          "Likely legitimate based on observed evidence — still follow standard safe browsing habits.",
       };
   }
 }
@@ -228,6 +239,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
   record,
   isAnalyzing,
   onLoadScenario,
+  onOpenDemoMode,
   onOpenRecovery,
   completedActionKeys,
   onToggleActionKey,
@@ -357,10 +369,10 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
           explanationLanguage: record.analysis.explanationLanguage ?? "en",
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Unable to get follow-up guidance.");
-      }
+      const data = await parseApiJson<{ answer: string }>(
+        res,
+        "Unable to get follow-up guidance."
+      );
       setFollowUpAnswer(data.answer);
       if (!questionText) {
         setFollowUpInput("");
@@ -412,10 +424,26 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
         <h2 className="font-display text-3xl sm:text-5xl font-extrabold leading-[0.95] tracking-[-0.05em] text-[#f8f9fa] mb-6">
           Transparent explanation before you click, reply, or pay
         </h2>
-        <p className="text-base sm:text-lg text-[#f8f9fa]/65 leading-relaxed max-w-2xl">
+        <p className="text-base sm:text-lg text-[#f8f9fa]/70 leading-relaxed max-w-2xl">
           VerityCheck examines technical domain patterns and social-engineering cues to
           tell you exactly why something looks risky and what to do next.
         </p>
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          {[
+            "Links Stay Unopened",
+            "PSL Domain Forensics",
+            "Risk Score ≠ Confidence",
+            "Local Browser History Only",
+          ].map((pill) => (
+            <span
+              key={pill}
+              className="px-2.5 py-1 rounded-[4px] bg-white/[0.04] border border-white/10 font-mono text-[11px] text-[#f8f9fa]/75"
+            >
+              {pill}
+            </span>
+          ))}
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 sm:gap-10 mt-10">
           <div>
@@ -479,6 +507,15 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
             >
               Load Lookalike URL
             </button>
+            {onOpenDemoMode && (
+              <button
+                type="button"
+                onClick={onOpenDemoMode}
+                className="px-4 py-2 text-xs font-mono font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Open 8-Scenario Demo Mode
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -486,7 +523,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
   }
 
   const { analysis, urlInspections, analyzedAt } = record;
-  const verdictUI = getVerdictPresentation(analysis.verdict);
+  const verdictUI = getVerdictPresentation(analysis.verdict, analysis.confidence);
   const VerdictIcon = verdictUI.icon;
   const formattedTime = new Date(analyzedAt).toLocaleTimeString([], {
     hour: "2-digit",
@@ -516,6 +553,9 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                 className={`font-display text-lg font-extrabold tracking-tight ${verdictUI.textClass}`}
               >
                 {verdictUI.label}
+              </span>
+              <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[#f8f9fa]/80">
+                {verdictUI.tierSubtitle}
               </span>
               <span aria-hidden="true" className="text-[#f8f9fa]/30">
                 ·
@@ -567,18 +607,31 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="text-left sm:text-right">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/55">
-                Risk Score
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="px-3 py-2 rounded-[4px] bg-[#0f1012]/60 border border-white/10 text-left sm:text-right">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/60">
+                Threat Risk Score
               </div>
               <div
                 className={`font-mono text-2xl font-bold tabular-nums ${verdictUI.textClass}`}
               >
                 {analysis.riskScore}
-                <span className="text-sm font-normal text-[#f8f9fa]/45"> / 100</span>
+                <span className="text-sm font-normal text-[#f8f9fa]/55"> / 100</span>
               </div>
             </div>
+            {analysis.confidence && (
+              <div
+                className="px-3 py-2 rounded-[4px] bg-[#0f1012]/60 border border-white/10 text-left"
+                title="How certain VerityCheck is based on context completeness (independent from severity)"
+              >
+                <div className="font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/60">
+                  Certainty
+                </div>
+                <div className="font-mono text-sm font-bold text-[#f8f9fa] mt-1">
+                  {analysis.confidence}
+                </div>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleCopyReport}
@@ -635,8 +688,9 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
               <div className="pt-1">
                 <button
                   type="button"
+                  aria-expanded={showRiskBreakdown}
                   onClick={() => setShowRiskBreakdown((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#3b82f6] hover:text-blue-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#3b82f6] hover:text-blue-400 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] rounded"
                 >
                   {showRiskBreakdown ? (
                     <>
@@ -755,6 +809,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                   <button
                     key={idx}
                     type="button"
+                    aria-label={`Inspect flagged phrase: ${seg.text}`}
                     onClick={() =>
                       setActiveHighlight(
                         activeHighlight?.excerpt === seg.highlight?.excerpt &&
@@ -763,7 +818,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                           : seg.highlight
                       )
                     }
-                    className={`inline text-left rounded-[2px] px-1 py-0.5 underline decoration-2 cursor-pointer transition-colors ${
+                    className={`inline text-left rounded-[2px] px-1 py-0.5 underline decoration-2 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#3b82f6] ${
                       seg.highlight.severity === "High"
                         ? "bg-red-500/20 text-red-200 decoration-red-400 hover:bg-red-500/30"
                         : seg.highlight.severity === "Medium"
@@ -877,7 +932,13 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
               {analysis.redFlags.map((flag, idx) => (
                 <div
                   key={idx}
-                  className="bg-white/[0.03] border border-white/10 rounded-[4px] p-4"
+                  className={`bg-white/[0.03] border border-white/10 border-l-2 rounded-[4px] p-4 ${
+                    flag.severity === "High"
+                      ? "border-l-red-500"
+                      : flag.severity === "Medium"
+                        ? "border-l-amber-400"
+                        : "border-l-blue-400"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-[#f8f9fa]">
