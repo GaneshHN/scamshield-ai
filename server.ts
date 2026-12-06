@@ -19,6 +19,11 @@ import {
   inspectSenderInfo,
   validateAndCalibrateAnalysis,
 } from "./server/analysisEngine.ts";
+import {
+  buildWebsiteIntelligenceReport,
+  enrichUrlWithThreatIntelligence,
+  inspectSingleUrl,
+} from "./server/urlIntelligence.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -131,9 +136,17 @@ async function startServer() {
         });
       }
 
-      const urlInspections = extractUrls(
+      const rawUrlInspections = extractUrls(
         `${subject}\n${senderInfo}\n${content}`,
         channel === "url" ? content : undefined
+      );
+      const enableLiveUrlIntel = process.env.DISABLE_LIVE_URL_ENRICHMENT !== "true";
+      const urlInspections = await Promise.all(
+        rawUrlInspections.map((u, idx) =>
+          enableLiveUrlIntel && idx < 3
+            ? enrichUrlWithThreatIntelligence(u, { timeoutMs: 2500 })
+            : Promise.resolve(u)
+        )
       );
       const senderInspection = inspectSenderInfo(senderInfo, subject);
 
@@ -201,6 +214,39 @@ async function startServer() {
       console.error("Error in /api/analyze:", error);
       const { status, message } = formatGeminiError(error);
       return res.status(status).json({ error: message });
+    }
+  });
+
+  // Dedicated standalone Website Intelligence & URL Scanner endpoint (SSRF-hardened).
+  app.post("/api/inspect-url", async (req, res) => {
+    try {
+      const rawUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+      if (!rawUrl || rawUrl.length > 2048) {
+        return res.status(400).json({
+          error: "Please provide a valid URL under 2,048 characters.",
+        });
+      }
+
+      const passive = inspectSingleUrl(rawUrl);
+      if (!passive) {
+        return res.status(400).json({
+          error: "Unable to parse the provided URL.",
+        });
+      }
+
+      const enableLiveUrlIntel =
+        req.body?.live !== false &&
+        process.env.DISABLE_LIVE_URL_ENRICHMENT !== "true";
+      const enriched = enableLiveUrlIntel
+        ? await enrichUrlWithThreatIntelligence(passive, { timeoutMs: 3000 })
+        : passive;
+
+      return res.json(buildWebsiteIntelligenceReport(enriched));
+    } catch (error) {
+      console.error("Error in /api/inspect-url:", error);
+      return res.status(500).json({
+        error: "Unable to inspect URL right now. Please try again.",
+      });
     }
   });
 
