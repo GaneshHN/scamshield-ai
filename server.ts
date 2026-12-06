@@ -56,7 +56,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
-const DEFAULT_GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 25_000;
+const DEFAULT_GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 35_000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 25_000_000;
 const BASE64_PATTERN = /^[A-Za-z0-9+/=\s]+$/;
@@ -74,20 +74,38 @@ class AiTimeoutError extends Error {
   }
 }
 
+function isTransientServiceUnavailable(err: unknown): boolean {
+  if (err && typeof err === "object" && "status" in err) {
+    if ((err as { status?: unknown }).status === 503) return true;
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes("UNAVAILABLE") || /\b503\b/.test(msg);
+}
+
 async function generateWithTimeout(
   ai: AiClientLike,
   params: unknown,
   timeoutMs: number
 ): Promise<{ text?: string }> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new AiTimeoutError(timeoutMs)), timeoutMs);
-  });
-  try {
-    return await Promise.race([ai.models.generateContent(params), timeoutPromise]);
-  } finally {
-    if (timer) clearTimeout(timer);
+  const maxAttempts = timeoutMs >= 1000 ? 2 : 1;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AiTimeoutError(timeoutMs)), timeoutMs);
+    });
+    try {
+      return await Promise.race([ai.models.generateContent(params), timeoutPromise]);
+    } catch (err) {
+      if (attempt < maxAttempts && isTransientServiceUnavailable(err)) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
+  throw new AiTimeoutError(timeoutMs);
 }
 
 export interface AiClientLike {

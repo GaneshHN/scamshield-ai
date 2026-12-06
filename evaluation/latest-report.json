@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T07:13:49.270Z",
+  "generatedAt": "2026-12-06T08:55:54.690Z",
   "datasetVersion": "1.0.0-synthetic-sample",
   "datasetScopeNote": "Internal synthetic 20-case curated test benchmark (not a real-world population prevalence study). All metrics reflect observed outputs from executing this suite directly.",
   "evaluationMode": "deterministic",
@@ -15,7 +15,7 @@
     "exactVerdictMatchRate": 0.65,
     "riskRangeMatchRate": 0.8,
     "evidenceConsistencyRate": 1,
-    "averageResponseTimeMs": 0.84,
+    "averageResponseTimeMs": 0.89,
     "confusionMatrix": {
       "truePositive": 10,
       "falsePositive": 0,
@@ -80,7 +80,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 10.48,
+      "responseTimeMs": 9.5,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -103,7 +103,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.51,
+      "responseTimeMs": 0.71,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -126,7 +126,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 1.62,
+      "responseTimeMs": 2.69,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -149,7 +149,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.37,
+      "responseTimeMs": 0.46,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -172,7 +172,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.25,
+      "responseTimeMs": 0.3,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -195,7 +195,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.26,
+      "responseTimeMs": 0.34,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -218,7 +218,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.26,
+      "responseTimeMs": 0.31,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -241,7 +241,7 @@
       "binaryMatch": false,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.32,
+      "responseTimeMs": 0.39,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -264,7 +264,7 @@
       "binaryMatch": false,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.11,
+      "responseTimeMs": 0.14,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -287,7 +287,7 @@
       "binaryMatch": false,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.23,
+      "responseTimeMs": 0.25,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -310,7 +310,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.37,
+      "responseTimeMs": 0.4,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -333,7 +333,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.23,
+      "responseTimeMs": 0.24,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -356,7 +356,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.4,
+      "responseTimeMs": 0.45,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -379,7 +379,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.59,
+      "responseTimeMs": 0.62,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -402,7 +402,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.07,
+      "responseTimeMs": 0.06,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -425,7 +425,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.06,
+      "responseTimeMs": 0.05,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -471,7 +471,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.27,
+      "responseTimeMs": 0.28,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
@@ -494,7 +494,7 @@
       "binaryMatch": true,
       "evidenceConsistent": true,
       "evidenceMismatchReasons": [],
-      "responseTimeMs": 0.04,
+      "responseTimeMs": 0.07,
       "summary": "Baseline assessment derived strictly from deterministic URL, sender, email header, and script pre-checks without semantic LLM inference."
     },
     {
