@@ -334,3 +334,58 @@ export interface EmailForensicReport {
   extractedBodyPreview?: string;
   parsedFromRawSource: boolean;
 }
+
+export type QrDestinationType =
+  | "url"
+  | "payment_uri"
+  | "contact"
+  | "wifi"
+  | "plain_text"
+  | "other";
+
+export interface QrIndicator {
+  label: string;
+  severity: "High" | "Medium" | "Low";
+  detail: string;
+}
+
+export interface QrPaymentDetails {
+  scheme: string;
+  payeeName?: string;
+  paymentAddress?: string;
+  merchantCode?: string;
+  amount?: string;
+  currency?: string;
+  description?: string;
+  verificationWarning: string;
+  suspiciousIndicators: QrIndicator[];
+}
+
+export interface QrCodeFinding {
+  index: number;
+  rawPayload: string;
+  destinationType: QrDestinationType;
+  riskScore: number;
+  verdict: RiskVerdict;
+  urlInspection?: UrlInspection;
+  paymentDetails?: QrPaymentDetails;
+  contactSummary?: string;
+  indicators: QrIndicator[];
+  recommendations: string[];
+}
+
+export interface QrScanResult {
+  decodingStatus: "Decoded" | "No QR Found" | "Invalid Image";
+  imageMetadata: {
+    mimeType: string;
+    width: number;
+    height: number;
+    sizeBytes: number;
+  };
+  codesFound: number;
+  findings: QrCodeFinding[];
+  overallRiskScore: number;
+  overallVerdict: RiskVerdict;
+  merchantWarning: string;
+  aiAdvisory?: string;
+}
