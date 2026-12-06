@@ -17,6 +17,21 @@ import type {
   ScamAnalysis,
   UrlInspection,
 } from "../src/types.ts";
+import {
+  SUSPICIOUS_TLDS,
+  SUSPICIOUS_URL_KEYWORDS,
+  URL_SHORTENERS,
+  extractUrls,
+  inspectSingleUrl,
+} from "./urlIntelligence.ts";
+
+export {
+  SUSPICIOUS_TLDS,
+  SUSPICIOUS_URL_KEYWORDS,
+  URL_SHORTENERS,
+  extractUrls,
+  inspectSingleUrl,
+};
 
 // Allowed submission channels accepted by POST /api/analyze.
 export const ALLOWED_CHANNELS = new Set<InputChannel>([
@@ -32,69 +47,6 @@ export const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/webp",
 ]);
-
-// Shorteners hide the final destination domain until clicked.
-export const URL_SHORTENERS = new Set([
-  "bit.ly",
-  "tinyurl.com",
-  "t.co",
-  "rb.gy",
-  "cutt.ly",
-  "shorturl.at",
-  "ow.ly",
-  "is.gd",
-  "goo.gl",
-  "buff.ly",
-  "rebrand.ly",
-  "tiny.cc",
-]);
-
-// TLDs disproportionately abused in disposable phishing and smishing campaigns.
-export const SUSPICIOUS_TLDS = new Set([
-  "xyz",
-  "top",
-  "club",
-  "online",
-  "site",
-  "icu",
-  "vip",
-  "click",
-  "link",
-  "buzz",
-  "work",
-  "support",
-  "tk",
-  "ml",
-  "ga",
-  "cf",
-  "gq",
-  "cam",
-  "shop",
-  "cfd",
-  "sbs",
-]);
-
-export const SUSPICIOUS_URL_KEYWORDS = [
-  "login",
-  "signin",
-  "verify",
-  "verification",
-  "secure",
-  "security",
-  "update",
-  "billing",
-  "wallet",
-  "claim",
-  "reward",
-  "prize",
-  "refund",
-  "suspended",
-  "unlock",
-  "confirm",
-  "auth",
-  "account",
-  "invoice",
-];
 
 // Free consumer webmail domains; suspicious only when paired with official brand claims.
 const FREE_WEBMAIL_DOMAINS = new Set([
@@ -169,161 +121,6 @@ export const PSYCHOLOGICAL_TECHNIQUES = [
   "Secrecy & Isolation",
   "Trust Exploitation",
 ] as const;
-
-function isIpAddress(host: string): boolean {
-  const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/;
-  const ipv6 = /^\[.*\]$/;
-  return ipv4.test(host) || ipv6.test(host);
-}
-
-/**
- * Parses a single candidate URL safely without network access and flags common
- * phishing patterns (raw IP, '@' userinfo, Punycode, shorteners, high-abuse TLDs,
- * stacked subdomains, non-standard ports, and credential lure keywords).
- */
-export function inspectSingleUrl(candidate: string): UrlInspection | null {
-  const trimmed = candidate.trim().replace(/[),.;!?]+$/, "");
-  if (!trimmed || trimmed.length > 2048) return null;
-
-  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed);
-  const toParse = hasScheme ? trimmed : `https://${trimmed}`;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(toParse);
-  } catch {
-    return null;
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return {
-      rawUrl: trimmed,
-      normalizedUrl: trimmed,
-      protocol: parsed.protocol.replace(":", ""),
-      hostname: parsed.hostname || "(none)",
-      registeredDomain: "(non-web scheme)",
-      subdomain: "",
-      tld: "",
-      pathAndQuery: parsed.pathname + parsed.search,
-      flags: [
-        `Non-standard or potentially executable URI scheme (${parsed.protocol})`,
-      ],
-    };
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
-  if (!hostname || (!hostname.includes(".") && !isIpAddress(hostname))) {
-    return null;
-  }
-
-  const parts = hostname.split(".").filter(Boolean);
-  const tld = parts.length > 1 ? parts[parts.length - 1] : "";
-  const registeredDomain = isIpAddress(hostname)
-    ? hostname
-    : parts.length >= 2
-      ? `${parts[parts.length - 2]}.${parts[parts.length - 1]}`
-      : hostname;
-  const subdomain =
-    !isIpAddress(hostname) && parts.length > 2
-      ? parts.slice(0, -2).join(".")
-      : "";
-
-  const flags: string[] = [];
-
-  if (hasScheme && parsed.protocol === "http:") {
-    flags.push("Uses unencrypted HTTP instead of HTTPS");
-  }
-  if (parsed.username || parsed.password || trimmed.includes("@")) {
-    flags.push(
-      "Contains '@' userinfo segment that can disguise the true destination host"
-    );
-  }
-  if (isIpAddress(hostname)) {
-    flags.push("Uses a raw IP address instead of a registered domain name");
-  }
-  if (hostname.includes("xn--")) {
-    flags.push(
-      "Contains Punycode (xn--) internationalized characters often used in homograph spoofing"
-    );
-  }
-  if (URL_SHORTENERS.has(hostname) || URL_SHORTENERS.has(registeredDomain)) {
-    flags.push("Uses a URL shortener that conceals the final destination");
-  }
-  if (SUSPICIOUS_TLDS.has(tld)) {
-    flags.push(`Uses a high-abuse top-level domain (.${tld})`);
-  }
-  if (subdomain && subdomain.split(".").length >= 2) {
-    flags.push(
-      "Uses deep or stacked subdomains to imitate a trusted brand path"
-    );
-  }
-  if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
-    flags.push(`Specifies a non-standard web port (:${parsed.port})`);
-  }
-
-  const combinedLower =
-    `${hostname}${parsed.pathname}${parsed.search}`.toLowerCase();
-  const matchedKeywords = SUSPICIOUS_URL_KEYWORDS.filter((kw) =>
-    combinedLower.includes(kw)
-  );
-  if (
-    matchedKeywords.length > 0 &&
-    (subdomain || SUSPICIOUS_TLDS.has(tld) || hostname.includes("-"))
-  ) {
-    flags.push(
-      `Contains credential or action lures in the URL (${matchedKeywords
-        .slice(0, 3)
-        .join(", ")})`
-    );
-  }
-  if (hostname.split("-").length >= 3) {
-    flags.push(
-      "Contains multiple hyphens in the hostname, a common pattern in lookalike domains"
-    );
-  }
-
-  return {
-    rawUrl: trimmed,
-    normalizedUrl: parsed.href,
-    protocol: parsed.protocol.replace(":", ""),
-    hostname,
-    registeredDomain,
-    subdomain,
-    tld,
-    pathAndQuery: `${parsed.pathname}${parsed.search}` || "/",
-    flags,
-  };
-}
-
-/**
- * Extracts and deduplicates up to 8 URLs from submitted text/metadata for
- * deterministic structural inspection.
- */
-export function extractUrls(text: string, directUrl?: string): UrlInspection[] {
-  const candidates = new Set<string>();
-  if (directUrl && directUrl.trim()) {
-    candidates.add(directUrl.trim());
-  }
-
-  const urlRegex =
-    /(?:https?:\/\/|www\.)[^\s<>"{}|\\^`[\]]+|(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|io|co|xyz|top|info|biz|online|site|shop|club|vip|click|link|icu|us|uk|ca|de|fr|au|ru|cn|tk|ml|ga|cf)(?:\/[^\s<>"{}|\\^`[\]]*)?/gi;
-
-  const matches = text.match(urlRegex) || [];
-  for (const match of matches.slice(0, 8)) {
-    candidates.add(match);
-  }
-
-  const results: UrlInspection[] = [];
-  const seenNormalized = new Set<string>();
-  for (const candidate of candidates) {
-    const inspected = inspectSingleUrl(candidate);
-    if (inspected && !seenNormalized.has(inspected.normalizedUrl)) {
-      seenNormalized.add(inspected.normalizedUrl);
-      results.push(inspected);
-    }
-  }
-  return results;
-}
 
 export interface SenderInspection {
   rawSender: string;
@@ -645,8 +442,17 @@ export function buildAnalysisPrompt(input: BuildPromptInput): string {
               `URL #${i + 1}: ${u.normalizedUrl}\n` +
               `  - Protocol: ${u.protocol}\n` +
               `  - Subdomain: ${u.subdomain || "(none)"}\n` +
-              `  - Registered Domain: ${u.registeredDomain}\n` +
+              `  - Registered Domain (PSL): ${u.registeredDomain}\n` +
               `  - Path/Query: ${u.pathAndQuery}\n` +
+              (u.brandImpersonation?.detected
+                ? `  - Brand Impersonation Suspected: ${u.brandImpersonation.suspectedBrands.join(", ")} (${u.brandImpersonation.reason})\n`
+                : "") +
+              (u.threatIntelligence
+                ? `  - Threat Intel Status: ${u.threatIntelligence.overallStatus} (SafeBrowsing: ${u.threatIntelligence.safeBrowsing.status}; LocalFeed: ${u.threatIntelligence.localFeed.status})\n`
+                : "") +
+              (u.redirectAnalysis && u.redirectAnalysis.status !== "Not Checked"
+                ? `  - Redirect Check: ${u.redirectAnalysis.status} — ${u.redirectAnalysis.summary}\n`
+                : "") +
               `  - Structural Flags: ${
                 u.flags.length > 0 ? u.flags.join("; ") : "None detected in syntax"
               }`
