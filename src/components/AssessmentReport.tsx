@@ -6,7 +6,6 @@ import {
   Shield,
   Check,
   Copy,
-  Link2,
   Send,
   CheckCircle2,
   HelpCircle,
@@ -23,9 +22,9 @@ import {
   RedFlag,
   RiskVerdict,
   SampleScenario,
-  UrlInspection,
 } from "../types";
 import { SAMPLE_SCENARIOS } from "../data/scamReference";
+import { WebsiteIntelligencePanel } from "./WebsiteIntelligencePanel";
 
 interface AssessmentReportProps {
   record: AnalysisRecord | null;
@@ -726,77 +725,8 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
           </div>
         )}
 
-        {/* Deterministic URL / Domain Breakdown */}
-        {urlInspections.length > 0 && (
-          <div className="p-6">
-            <div className="flex items-center gap-2 mb-3">
-              <Link2 className="w-4 h-4 text-[#3b82f6]" />
-              <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
-                Link &amp; Domain Structure Inspection
-              </h2>
-            </div>
-            <div className="space-y-4">
-              {urlInspections.map((urlItem: UrlInspection, idx: number) => (
-                <div
-                  key={idx}
-                  className="bg-white/[0.03] border border-white/10 rounded-[4px] p-4 space-y-3"
-                >
-                  <div className="font-mono text-xs text-[#f8f9fa] break-all">
-                    {urlItem.normalizedUrl}
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div>
-                      <div className="font-mono text-[10px] uppercase text-[#f8f9fa]/50">
-                        True Registered Owner
-                      </div>
-                      <div className="font-mono font-bold text-[#f8f9fa] mt-0.5 break-all">
-                        {urlItem.registeredDomain}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="font-mono text-[10px] uppercase text-[#f8f9fa]/50">
-                        Subdomain Prefix
-                      </div>
-                      <div className="font-mono text-[#f8f9fa]/80 mt-0.5 break-all">
-                        {urlItem.subdomain || "(none)"}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="font-mono text-[10px] uppercase text-[#f8f9fa]/50">
-                        Protocol
-                      </div>
-                      <div className="font-mono text-[#f8f9fa]/80 mt-0.5">
-                        {urlItem.protocol}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="font-mono text-[10px] uppercase text-[#f8f9fa]/50">
-                        Path &amp; Query
-                      </div>
-                      <div
-                        className="font-mono text-[#f8f9fa]/80 mt-0.5 truncate"
-                        title={urlItem.pathAndQuery}
-                      >
-                        {urlItem.pathAndQuery}
-                      </div>
-                    </div>
-                  </div>
-                  {urlItem.flags.length > 0 ? (
-                    <ul className="pt-2.5 border-t border-white/10 space-y-1 text-xs text-red-300">
-                      {urlItem.flags.map((flagText, fIdx) => (
-                        <li key={fIdx}>• {flagText}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="pt-2.5 border-t border-white/10 text-xs text-emerald-400">
-                      • No structural domain spoofing patterns detected in the URL syntax.
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* Dedicated Website Intelligence & URL Forensics */}
+        <WebsiteIntelligencePanel urlInspections={urlInspections} />
 
         {/* Psychological Manipulation Indicators */}
         {psychologicalTactics.length > 0 && (
