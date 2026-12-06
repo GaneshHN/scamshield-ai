@@ -71,6 +71,24 @@ export const SAMPLE_SCENARIOS: SampleScenario[] = [
       "Hi there, our seasonal member event runs through Sunday. Browse eligible items anytime at https://store.example.com/seasonal-sale. No action is needed if you are not shopping right now, and you can manage email preferences in your account settings.",
     description: "Ordinary promotional email with a matching domain and no urgent credential or fee trap.",
   },
+  {
+    id: "hinglish-bank-kyc",
+    label: "Hinglish KYC Scam",
+    channel: "message",
+    senderInfo: "+91 98000 11223",
+    content:
+      "Aapka SBI khata KYC update na hone ke karan turant band ho jayega. Abhi OTP bhejein ya https://sbi-kyc-update.xyz/verify par click karein.",
+    description: "Code-mixed Hinglish banking KYC suspension scam with OTP lure.",
+  },
+  {
+    id: "kannada-upi-scam",
+    label: "Kannada UPI Scam",
+    channel: "message",
+    senderInfo: "+91 97000 44556",
+    content:
+      "ನಿಮ್ಮ UPI ಖಾತೆ verify ಮಾಡಿ ಇಲ್ಲದಿದ್ದರೆ ತಕ್ಷಣ block ಆಗುತ್ತದೆ. ರೂ 5000 cashback ಪಡೆಯಲು link ಕ್ಲಿಕ್ ಮಾಡಿ.",
+    description: "Kannada-English mixed UPI cashback and account-block lure.",
+  },
 ];
 
 /** Educational pattern breakdown linking each social-engineering tactic to a testable scenario. */
