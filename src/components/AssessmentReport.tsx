@@ -14,6 +14,7 @@ import {
   FileSearch,
   ChevronDown,
   ChevronUp,
+  Languages,
 } from "lucide-react";
 import {
   AnalysisRecord,
@@ -353,6 +354,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
           question: q,
           originalContent: record.content,
           assessmentSummary: `${record.analysis.verdict} (${record.analysis.riskScore}/100) - ${record.analysis.scamCategory}: ${record.analysis.summary}`,
+          explanationLanguage: record.analysis.explanationLanguage ?? "en",
         }),
       });
       const data = await res.json();
@@ -529,7 +531,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
               Analyzed at {formattedTime}
             </p>
 
-            {(confidenceUI || evidenceUI) && (
+            {(confidenceUI || evidenceUI || analysis.languageInfo) && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {confidenceUI && (
                   <span
@@ -547,6 +549,18 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                   >
                     <FileSearch className="w-3 h-3 shrink-0" />
                     <span>{evidenceUI.label}</span>
+                  </span>
+                )}
+                {analysis.languageInfo && (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border bg-white/5 border-white/15 text-[#f8f9fa]/85 font-mono text-[11px] uppercase tracking-wider"
+                    title={`Detected scripts: ${analysis.languageInfo.scriptsObserved.join(", ")}`}
+                  >
+                    <Languages className="w-3 h-3 shrink-0 text-[#3b82f6]" />
+                    <span>
+                      {analysis.languageInfo.detectedLanguage}
+                      {analysis.languageInfo.isMixedLanguage ? " · Mixed" : ""}
+                    </span>
                   </span>
                 )}
               </div>
@@ -679,6 +693,51 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
 
       {/* Report Body Sections */}
       <div className="divide-y divide-white/10">
+        {/* Original vs. Translated Text Comparison */}
+        {analysis.translatedSubmission && record.content && (
+          <div className="p-6 space-y-3 bg-white/[0.015]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Languages className="w-4 h-4 text-[#3b82f6]" />
+                <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
+                  Original &amp; Translated Text Comparison
+                </h2>
+              </div>
+              {analysis.languageInfo && (
+                <span className="font-mono text-[11px] text-[#f8f9fa]/55">
+                  Source: {analysis.languageInfo.detectedLanguage} (
+                  {analysis.languageInfo.confidence} confidence)
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="p-3.5 rounded-[4px] bg-white/[0.03] border border-white/10 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-[#f8f9fa]/55 font-bold">
+                  Original Submission
+                </div>
+                <p className="text-xs text-[#f8f9fa]/90 leading-relaxed whitespace-pre-wrap break-words">
+                  {record.content}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-[4px] bg-blue-500/[0.06] border border-blue-500/20 space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-blue-300 font-bold">
+                  Translated Explanation View
+                </div>
+                <p className="text-xs text-[#f8f9fa]/90 leading-relaxed whitespace-pre-wrap break-words">
+                  {analysis.translatedSubmission}
+                </p>
+              </div>
+            </div>
+
+            {analysis.translationCaveat && (
+              <p className="text-[11px] text-amber-200/80 leading-relaxed">
+                {analysis.translationCaveat}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Highlighted Evidence Preview */}
         {hasInlineHighlights && (
           <div className="p-6">
@@ -845,8 +904,18 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
                   </div>
 
                   {flag.excerpt && (
-                    <div className="mt-2.5 font-mono text-xs text-[#f8f9fa]/90 bg-[#0f1012] border border-white/10 rounded-[4px] px-3 py-2 break-words">
-                      &ldquo;{flag.excerpt}&rdquo;
+                    <div className="mt-2.5 space-y-1.5">
+                      <div className="font-mono text-xs text-[#f8f9fa]/90 bg-[#0f1012] border border-white/10 rounded-[4px] px-3 py-2 break-words">
+                        &ldquo;{flag.excerpt}&rdquo;
+                      </div>
+                      {flag.translatedExcerpt && (
+                        <div className="text-xs text-blue-200/85 bg-blue-500/[0.06] border border-blue-500/20 rounded-[4px] px-3 py-1.5 break-words">
+                          <span className="font-mono text-[10px] uppercase text-blue-300 mr-1.5">
+                            Translation:
+                          </span>
+                          &ldquo;{flag.translatedExcerpt}&rdquo;
+                        </div>
+                      )}
                     </div>
                   )}
 
