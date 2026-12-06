@@ -14,6 +14,20 @@ export type ConfidenceLevel = "Low" | "Medium" | "High";
 /** Concreteness and quantity of observable indicators supporting the verdict. */
 export type EvidenceStrength = "Weak" | "Moderate" | "Strong";
 
+/** Supported analysis & explanation languages for multilingual scam detection. */
+export type SupportedLanguageCode = "en" | "hi" | "kn" | "ta" | "te";
+
+export type InputLanguagePreference = "auto" | SupportedLanguageCode;
+
+export interface LanguageDetectionResult {
+  detectedLanguage: string;
+  primaryLanguageCode: SupportedLanguageCode;
+  confidence: ConfidenceLevel;
+  isMixedLanguage: boolean;
+  scriptsObserved: string[];
+  regionalScamTermsFound: string[];
+}
+
 export interface RedFlag {
   title: string;
   category:
@@ -26,6 +40,8 @@ export interface RedFlag {
     | string;
   severity: "High" | "Medium" | "Low";
   excerpt: string;
+  /** Optional translated gloss of the original verbatim excerpt when explanation language differs. */
+  translatedExcerpt?: string;
   explanation: string;
   /** Associated psychological manipulation technique, if applicable. */
   tactic?: string;
@@ -187,6 +203,14 @@ export interface ScamAnalysis {
   actionSteps: ActionStep[];
   verificationChecklist: string[];
   safeReplyDraft: string;
+  /** Detected source language metadata (script + code-mixed awareness). */
+  languageInfo?: LanguageDetectionResult;
+  /** Chosen language for explanations and safety instructions. */
+  explanationLanguage?: SupportedLanguageCode;
+  /** Translated view of the submitted content when explanation language differs from original. */
+  translatedSubmission?: string;
+  /** Advisory reminder when AI-translated guidance is shown. */
+  translationCaveat?: string;
 }
 
 export interface AnalysisRecord {
