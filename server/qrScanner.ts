@@ -221,6 +221,21 @@ export function extractMultipleQrCodes(
   return payloads;
 }
 
+function getParamCaseInsensitive(
+  params: URLSearchParams,
+  key: string
+): string | undefined {
+  const direct = params.get(key);
+  if (direct !== null) return direct.trim() || undefined;
+  const target = key.toLowerCase();
+  for (const [k, v] of params.entries()) {
+    if (k.toLowerCase() === target) {
+      return v.trim() || undefined;
+    }
+  }
+  return undefined;
+}
+
 function inspectPaymentUri(payload: string): QrPaymentDetails {
   const indicators: QrIndicator[] = [];
   let scheme = "payment";
@@ -238,13 +253,13 @@ function inspectPaymentUri(payload: string): QrPaymentDetails {
   }
 
   if (scheme === "upi" && parsed) {
-    const pa = parsed.searchParams.get("pa")?.trim() || undefined;
-    const pn = parsed.searchParams.get("pn")?.trim() || undefined;
-    const am = parsed.searchParams.get("am")?.trim() || undefined;
-    const cu = parsed.searchParams.get("cu")?.trim() || "INR";
-    const tn = parsed.searchParams.get("tn")?.trim() || undefined;
-    const mc = parsed.searchParams.get("mc")?.trim() || undefined;
-    const refUrl = parsed.searchParams.get("url")?.trim() || undefined;
+    const pa = getParamCaseInsensitive(parsed.searchParams, "pa");
+    const pn = getParamCaseInsensitive(parsed.searchParams, "pn");
+    const am = getParamCaseInsensitive(parsed.searchParams, "am");
+    const cu = getParamCaseInsensitive(parsed.searchParams, "cu") || "INR";
+    const tn = getParamCaseInsensitive(parsed.searchParams, "tn");
+    const mc = getParamCaseInsensitive(parsed.searchParams, "mc");
+    const refUrl = getParamCaseInsensitive(parsed.searchParams, "url");
 
     if (!pa) {
       indicators.push({
