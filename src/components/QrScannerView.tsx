@@ -19,6 +19,7 @@ import type {
   RiskVerdict,
 } from "../types";
 import { WebsiteIntelligencePanel } from "./WebsiteIntelligencePanel";
+import { parseApiJson } from "../utils/api";
 
 interface UploadedQrImage {
   mimeType: string;
@@ -73,20 +74,30 @@ function getVerdictUI(verdict: RiskVerdict) {
   }
 }
 
+interface QrScannerViewProps {
+  initialQrImage?: UploadedQrImage | null;
+  initialScanResult?: QrScanResult | null;
+}
+
 /**
  * QR Code Scam & Phishing Detection workspace.
  * Validates PNG/JPEG/WebP QR images client-side, uploads safely to POST /api/scan-qr,
  * and displays extracted payloads, payment URI details, URL forensics, warnings,
  * and a copy-extracted-text control.
  */
-export const QrScannerView: React.FC = () => {
+export const QrScannerView: React.FC<QrScannerViewProps> = ({
+  initialQrImage = null,
+  initialScanResult = null,
+}) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [qrImage, setQrImage] = useState<UploadedQrImage | null>(null);
+  const [qrImage, setQrImage] = useState<UploadedQrImage | null>(initialQrImage);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [scanResult, setScanResult] = useState<QrScanResult | null>(null);
+  const [scanResult, setScanResult] = useState<QrScanResult | null>(
+    initialScanResult
+  );
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
   const handleFile = (file: File) => {
@@ -166,11 +177,11 @@ export const QrScannerView: React.FC = () => {
           },
         }),
       });
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.error || "Unable to scan QR code image.");
-      }
-      setScanResult(data as QrScanResult);
+      const data = await parseApiJson<QrScanResult>(
+        resp,
+        "Unable to scan QR code image."
+      );
+      setScanResult(data);
     } catch (err) {
       setScanError(
         err instanceof Error ? err.message : "Failed to inspect QR code."
