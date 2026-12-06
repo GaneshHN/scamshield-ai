@@ -262,7 +262,7 @@ export function evaluateSsrfSafety(parsed: URL): { blocked: boolean; reason?: st
     };
   }
 
-  const host = stripIpv6Brackets(parsed.hostname.toLowerCase());
+  const host = stripIpv6Brackets(parsed.hostname.toLowerCase()).replace(/\.+$/, "");
   if (!host) {
     return { blocked: true, reason: "Missing destination hostname" };
   }
@@ -499,6 +499,7 @@ function scoreInspection(
   }
 
   if (ssrfBlocked) score = Math.max(score, 85);
+  if (indicators.some((i) => i.code === "URL_SHORTENER")) score = Math.max(score, 25);
   if (brandImpersonation.detected) score = Math.max(score + 15, 72);
   if (threatIntelligence.localFeed.status === "Match Found") score = Math.max(score, 92);
   if (threatIntelligence.safeBrowsing.status === "Match Found") score = Math.max(score, 95);
@@ -606,7 +607,7 @@ export function inspectSingleUrl(candidate: string): UrlInspection | null {
     };
   }
 
-  const hostname = stripIpv6Brackets(parsed.hostname.toLowerCase());
+  const hostname = stripIpv6Brackets(parsed.hostname.toLowerCase()).replace(/\.+$/, "");
   if (!hostname || (!hostname.includes(".") && !isIpAddress(hostname) && !INTERNAL_HOSTNAMES.has(hostname))) {
     return null;
   }
