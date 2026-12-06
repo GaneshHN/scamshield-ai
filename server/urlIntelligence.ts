@@ -1180,24 +1180,56 @@ async function queryRdapRegistration(
   registeredDomain: string,
   timeoutMs = 3000
 ): Promise<ThreatIntelligenceReport["registration"]> {
-  if (!registeredDomain || registeredDomain.endsWith(".test") || registeredDomain.endsWith(".invalid")) {
+  if (
+    !registeredDomain ||
+    net.isIP(stripIpv6Brackets(registeredDomain)) !== 0 ||
+    registeredDomain.endsWith(".test") ||
+    registeredDomain.endsWith(".invalid") ||
+    registeredDomain.endsWith(".local") ||
+    registeredDomain.endsWith(".internal") ||
+    registeredDomain.endsWith(".localhost")
+  ) {
     return {
       status: "Unknown",
-      summary: "RDAP lookup skipped for non-public/reserved domain.",
+      summary: "RDAP lookup skipped for IP or non-public/reserved domain.",
     };
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const resp = await fetch(
+    let resp = await fetch(
       `https://rdap.org/domain/${encodeURIComponent(registeredDomain)}`,
       {
         method: "GET",
+        redirect: "manual",
         headers: { Accept: "application/rdap+json, application/json" },
         signal: controller.signal,
       }
     );
+
+    // Follow at most 1 verified HTTPS RDAP referral redirect after SSRF validation
+    if (resp.status >= 300 && resp.status < 400) {
+      const loc = resp.headers.get("location");
+      if (loc) {
+        const referral = new URL(loc, "https://rdap.org");
+        const ssrf = evaluateSsrfSafety(referral);
+        if (referral.protocol === "https:" && !ssrf.blocked) {
+          resp = await fetch(referral.href, {
+            method: "GET",
+            redirect: "manual",
+            headers: { Accept: "application/rdap+json, application/json" },
+            signal: controller.signal,
+          });
+        } else {
+          return {
+            status: "Blocked (Unsafe Destination)",
+            summary: "RDAP referral target blocked by SSRF safety policy.",
+          };
+        }
+      }
+    }
+
     if (!resp.ok) {
       return {
         status: "Unknown",
