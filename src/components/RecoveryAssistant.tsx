@@ -725,7 +725,7 @@ export const RecoveryAssistant: React.FC<RecoveryAssistantProps> = ({
                           <div className="text-sm font-semibold text-[#f8f9fa]">
                             {res.label}
                           </div>
-                          {res.url ? (
+                          {res.url && res.url.startsWith("https://") ? (
                             <a
                               href={res.url}
                               target="_blank"
