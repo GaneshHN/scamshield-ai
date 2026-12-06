@@ -55,7 +55,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODEL =
+  process.env.GEMINI_FALLBACK_MODEL || "gemini-4-hydrogen";
 const DEFAULT_GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 35_000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 25_000_000;
@@ -74,9 +76,11 @@ class AiTimeoutError extends Error {
   }
 }
 
-function isTransientServiceUnavailable(err: unknown): boolean {
+function isRetryableUpstreamError(err: unknown): boolean {
+  if (err instanceof AiTimeoutError) return true;
   if (err && typeof err === "object" && "status" in err) {
-    if ((err as { status?: unknown }).status === 503) return true;
+    const st = (err as { status?: unknown }).status;
+    if (st === 503 || st === 404) return true;
   }
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes("UNAVAILABLE") || /\b503\b/.test(msg);
@@ -84,20 +88,30 @@ function isTransientServiceUnavailable(err: unknown): boolean {
 
 async function generateWithTimeout(
   ai: AiClientLike,
-  params: unknown,
+  params: Record<string, unknown> & { model: string },
   timeoutMs: number
 ): Promise<{ text?: string }> {
-  const maxAttempts = timeoutMs >= 1000 ? 2 : 1;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  const modelsToTry =
+    timeoutMs >= 1000 && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== params.model
+      ? [params.model, GEMINI_FALLBACK_MODEL]
+      : [params.model];
+
+  let lastErr: unknown;
+  for (let idx = 0; idx < modelsToTry.length; idx++) {
+    const model = modelsToTry[idx];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new AiTimeoutError(timeoutMs)), timeoutMs);
     });
     try {
-      return await Promise.race([ai.models.generateContent(params), timeoutPromise]);
+      return await Promise.race([
+        ai.models.generateContent({ ...params, model }),
+        timeoutPromise,
+      ]);
     } catch (err) {
-      if (attempt < maxAttempts && isTransientServiceUnavailable(err)) {
-        await new Promise((r) => setTimeout(r, 700));
+      lastErr = err;
+      if (idx + 1 < modelsToTry.length && isRetryableUpstreamError(err)) {
+        await new Promise((r) => setTimeout(r, 400));
         continue;
       }
       throw err;
@@ -105,7 +119,7 @@ async function generateWithTimeout(
       if (timer) clearTimeout(timer);
     }
   }
-  throw new AiTimeoutError(timeoutMs);
+  throw lastErr;
 }
 
 export interface AiClientLike {
