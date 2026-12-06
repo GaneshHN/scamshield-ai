@@ -6,6 +6,7 @@ import { TacticsLibrary } from "./components/TacticsLibrary";
 import { HistoryView } from "./components/HistoryView";
 import { RecoveryAssistant } from "./components/RecoveryAssistant";
 import { QrScannerView } from "./components/QrScannerView";
+import { ScamIntelligenceDashboard } from "./components/ScamIntelligenceDashboard";
 import {
   AnalysisRecord,
   EmailForensicInput,
@@ -14,6 +15,7 @@ import {
 } from "./types";
 
 const STORAGE_KEY = "veritycheck_history_v1";
+const ACTIONS_STORAGE_KEY = "veritycheck_completed_actions_v1";
 
 interface UploadedImage {
   mimeType: string;
@@ -31,6 +33,19 @@ function loadSavedHistory(): AnalysisRecord[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+function loadCompletedActions(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(ACTIONS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, boolean>)
+      : {};
+  } catch {
+    return {};
   }
 }
 
@@ -52,6 +67,9 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeRecord, setActiveRecord] = useState<AnalysisRecord | null>(null);
   const [history, setHistory] = useState<AnalysisRecord[]>(loadSavedHistory);
+  const [completedActionKeys, setCompletedActionKeys] = useState<
+    Record<string, boolean>
+  >(loadCompletedActions);
   const [recoveryContextSummary, setRecoveryContextSummary] = useState("");
 
   // Persist the 30 most recent checks locally; Base64 screenshots are excluded from records to stay within quota.
@@ -62,6 +80,17 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [history]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        ACTIONS_STORAGE_KEY,
+        JSON.stringify(completedActionKeys)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [completedActionKeys]);
 
   /** Clears the current submission form without discarding the displayed report. */
   const handleClear = () => {
@@ -203,6 +232,12 @@ export default function App() {
   /** Removes all locally stored analysis history. */
   const handleClearHistory = () => {
     setHistory([]);
+    setCompletedActionKeys({});
+  };
+
+  /** Persists interactive action-step completion toggles for analytics tracking. */
+  const handleToggleActionKey = (key: string) => {
+    setCompletedActionKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
@@ -250,6 +285,8 @@ export default function App() {
               isAnalyzing={isAnalyzing}
               onLoadScenario={handleLoadScenario}
               onOpenRecovery={handleOpenRecovery}
+              completedActionKeys={completedActionKeys}
+              onToggleActionKey={handleToggleActionKey}
             />
           </div>
         </main>
@@ -277,6 +314,25 @@ export default function App() {
         >
           <div className="max-w-[1280px] mx-auto">
             <RecoveryAssistant initialContextSummary={recoveryContextSummary} />
+          </div>
+        </main>
+      )}
+
+      {activeView === "intelligence" && (
+        <main
+          className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+          style={{
+            background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+          }}
+        >
+          <div className="max-w-[1280px] mx-auto">
+            <ScamIntelligenceDashboard
+              records={history}
+              completedActionKeys={completedActionKeys}
+              onOpenRecord={handleOpenHistoryRecord}
+              onStartCheck={() => setActiveView("analyzer")}
+              onTestScenario={handleLoadScenario}
+            />
           </div>
         </main>
       )}
