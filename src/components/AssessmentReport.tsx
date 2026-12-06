@@ -30,6 +30,7 @@ interface AssessmentReportProps {
   record: AnalysisRecord | null;
   isAnalyzing: boolean;
   onLoadScenario: (scenario: SampleScenario) => void;
+  onOpenRecovery?: (summary: string) => void;
 }
 
 /** Maps overall risk verdict to icon, semantic colors, and plain-language guidance tone. */
@@ -223,6 +224,7 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
   record,
   isAnalyzing,
   onLoadScenario,
+  onOpenRecovery,
 }) => {
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -966,13 +968,30 @@ export const AssessmentReport: React.FC<AssessmentReportProps> = ({
 
         {/* Follow-up Safety Advisor */}
         <div className="p-6 bg-white/[0.02]">
-          <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
-            Need help deciding what to do next?
-          </h2>
-          <p className="mt-1 text-xs text-[#f8f9fa]/60">
-            Ask a follow-up question tailored to this analysis—for example, if you already
-            clicked a link, replied, or entered a password.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-mono text-xs uppercase tracking-wider font-bold text-[#f8f9fa]">
+                Need help deciding what to do next?
+              </h2>
+              <p className="mt-1 text-xs text-[#f8f9fa]/60">
+                Ask a follow-up question tailored to this analysis—for example, if you already
+                clicked a link, replied, or entered a password.
+              </p>
+            </div>
+            {onOpenRecovery && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenRecovery(
+                    `${analysis.verdict} (${analysis.riskScore}/100) · ${analysis.scamCategory}: ${analysis.summary}`
+                  )
+                }
+                className="px-3 py-1.5 font-mono text-[11px] uppercase font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Open Scam Recovery Assistant
+              </button>
+            )}
+          </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
             {[
