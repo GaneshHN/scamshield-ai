@@ -847,9 +847,14 @@ export function validateAndCalibrateAnalysis(
     emailDomainIssues;
 
   // Guardrail 1: If no concrete red flags, psychological tactics, or technical URL/sender/email flags exist,
-  // prevent over-scoring benign or sparse submissions as High Risk.
-  if (totalThreatIndicators === 0 && !ctx.hasScreenshot && riskScore > 30) {
-    riskScore = safetySignals.length > 0 ? 15 : 28;
+  // prevent over-scoring benign or sparse submissions as High Risk, AND never claim 'Safe' when zero reassuring
+  // safety signals were observed on text-only submissions.
+  if (totalThreatIndicators === 0 && !ctx.hasScreenshot) {
+    if (safetySignals.length > 0 && riskScore > 30) {
+      riskScore = 15;
+    } else if (safetySignals.length === 0) {
+      riskScore = Math.max(22, Math.min(riskScore, 28));
+    }
   }
 
   // Guardrail 2: If deterministic URL/sender/email forensics or High severity flags exist,
