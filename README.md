@@ -23,6 +23,10 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
   - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
 - **Actionable Guidance & Follow-Up Advisor:**
   - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
+- **Scam Recovery Assistant (`POST /api/incident-response` & `POST /api/follow-up`):**
+  - Dedicated emergency-response view (**Scam Recovery Assistant**) where users select what happened across 10 scenarios (phishing link click, password/OTP/banking disclosure, money transfer, unknown app/screen-share, ID documents, extortion, or uncertain).
+  - Calibrates incident severity (`Informational`, `Moderate`, `High`, `Critical`), provides prioritized interactive recovery checklists, never requests passwords/OTPs/PINs, and includes India cybercrime reporting guidance (`https://cybercrime.gov.in/` and `1930`).
+  - Generates a copyable, secret-redacted incident summary report with evidence to preserve.
 - **Scam Tactics Library & Local History:**
   - Educational pattern guide with realistic one-click test scenarios.
   - Browser-local check history (`localStorage`, up to 30 records) with keyword search and verdict filtering.
@@ -40,26 +44,31 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 ## Project Structure
 
 ```text
-├── server.ts                        # Express server, API routes (/api/analyze, /api/inspect-url, /api/follow-up)
+├── server.ts                        # Express server, API routes (/api/analyze, /api/inspect-url, /api/follow-up, /api/incident-response)
 ├── server/
 │   ├── analysisEngine.ts            # Prompt builder, Gemini schema, sender forensics, calibration & validation
+│   ├── incidentResponseEngine.ts    # Incident severity calibration, secret redaction, baseline emergency guidance
 │   └── urlIntelligence.ts           # PSL domain parser, brand impersonation, SSRF/DNS-rebinding guards, threat intel
 ├── src/
 │   ├── App.tsx                      # Root workspace state, localStorage history, view routing
 │   ├── main.tsx                     # React entry point
 │   ├── index.css                    # Tailwind CSS v4 theme and base dark styling
-│   ├── types.ts                     # Shared TypeScript interfaces for analyses, flags, tactics, and URL intel
+│   ├── types.ts                     # Shared TypeScript interfaces for analyses, URL intel, and incident recovery
+│   ├── utils/
+│   │   └── incidentReport.ts        # Incident scenario definitions & secret-redacted incident report formatter
 │   ├── data/
 │   │   └── scamReference.ts         # Built-in test scenarios and Scam Tactics Library content
 │   └── components/
-│       ├── Header.tsx               # Primary navigation header and New Check trigger
+│       ├── Header.tsx               # Primary navigation header (Analyzer, Scam Recovery Assistant, Tactics, History)
 │       ├── SubmissionPanel.tsx      # Multi-channel submission form, screenshot uploader, quick scenarios
 │       ├── AssessmentReport.tsx     # Explainable risk report, phrase highlighting, breakdown, and follow-up UI
 │       ├── WebsiteIntelligencePanel.tsx # Visual domain structure diagram, threat intel, and redirect chain UI
+│       ├── RecoveryAssistant.tsx    # Calm emergency-response intake, interactive checklist, and incident report UI
 │       ├── TacticsLibrary.tsx       # Educational scam pattern reference cards
 │       └── HistoryView.tsx          # Searchable/filterable local check archive
 ├── tests/
 │   ├── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
+│   ├── incidentResponse.test.ts     # Unit tests for 7 incident scenarios, severity calibration, and secret redaction
 │   └── urlIntelligence.test.ts      # Unit tests for PSL parsing, impersonation, SSRF protection, and redirects
 ├── index.html                       # HTML shell and font imports
 ├── metadata.json                    # App metadata
