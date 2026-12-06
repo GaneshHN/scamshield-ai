@@ -2,7 +2,15 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { Header, AppView } from "./components/Header";
 import { SubmissionPanel } from "./components/SubmissionPanel";
 import { AssessmentReport } from "./components/AssessmentReport";
+import type { DemoQrPreset } from "./components/DemoModeView";
+import type { DemoScenarioItem } from "./data/demoScenarios";
+import type { QrScanResult } from "./types";
 
+const DemoModeView = lazy(() =>
+  import("./components/DemoModeView").then((m) => ({
+    default: m.DemoModeView,
+  }))
+);
 const TacticsLibrary = lazy(() =>
   import("./components/TacticsLibrary").then((m) => ({
     default: m.TacticsLibrary,
@@ -42,8 +50,12 @@ import {
   InputChannel,
   InputLanguagePreference,
   SampleScenario,
+  ScamAnalysis,
+  EmailForensicReport,
   SupportedLanguageCode,
+  UrlInspection,
 } from "./types";
+import { parseApiJson } from "./utils/api";
 
 const STORAGE_KEY = "veritycheck_history_v1";
 const ACTIONS_STORAGE_KEY = "veritycheck_completed_actions_v1";
@@ -106,6 +118,11 @@ export default function App() {
     Record<string, boolean>
   >(loadCompletedActions);
   const [recoveryContextSummary, setRecoveryContextSummary] = useState("");
+  const [demoQrState, setDemoQrState] = useState<{
+    key: number;
+    preset: DemoQrPreset | null;
+    result: QrScanResult | null;
+  }>({ key: 0, preset: null, result: null });
 
   // Persist the 30 most recent checks locally; Base64 screenshots are excluded from records to stay within quota.
   useEffect(() => {
@@ -141,6 +158,7 @@ export default function App() {
   const handleNewCheck = () => {
     handleClear();
     setActiveRecord(null);
+    setRecoveryContextSummary("");
     setActiveView("analyzer");
   };
 
@@ -154,6 +172,37 @@ export default function App() {
     setImage(null);
     setEmailMeta({});
     setErrorMessage(null);
+  };
+
+  /** Loads a scenario from Hackathon Demo Mode into the main Analyzer (and optional live result). */
+  const handleLoadDemoIntoAnalyzer = (
+    scenario: DemoScenarioItem,
+    existingRecord?: AnalysisRecord | null
+  ) => {
+    setChannel(scenario.channel);
+    setContent(scenario.content);
+    setSenderInfo(scenario.senderInfo ?? "");
+    setSubject(scenario.subject ?? "");
+    setInputLanguage(scenario.inputLanguage ?? "auto");
+    setExplanationLanguage(scenario.explanationLanguage ?? "en");
+    setImage(null);
+    setEmailMeta({});
+    setErrorMessage(null);
+    setActiveRecord(existingRecord ?? null);
+    setActiveView("analyzer");
+  };
+
+  /** Loads a demonstration QR fixture (and optional live scan result) into the QR Scanner. */
+  const handleLoadDemoIntoQrScanner = (
+    preset: DemoQrPreset,
+    result?: QrScanResult | null
+  ) => {
+    setDemoQrState((prev) => ({
+      key: prev.key + 1,
+      preset,
+      result: result ?? null,
+    }));
+    setActiveView("qr");
   };
 
   /** Submits the current payload (and optional screenshot) to POST /api/analyze. */
@@ -196,10 +245,12 @@ export default function App() {
         }),
       });
 
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || "Analysis failed. Please try again.");
-      }
+      const payload = await parseApiJson<{
+        analysis: ScamAnalysis;
+        urlInspections?: UrlInspection[];
+        emailForensics?: EmailForensicReport;
+        analyzedAt?: string;
+      }>(response, "Analysis failed. Please try again.");
 
       const newRecord: AnalysisRecord = {
         id:
@@ -246,6 +297,7 @@ export default function App() {
     setContent(record.content);
     setSenderInfo(record.senderInfo ?? "");
     setSubject(record.subject ?? "");
+    setEmailMeta({});
     setImage(null);
     setErrorMessage(null);
     setActiveRecord(record);
@@ -279,6 +331,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#0f1012] text-[#f8f9fa]">
+      <a
+        href="#main-workspace"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-[#3b82f6] focus:text-white focus:font-mono focus:text-xs focus:rounded"
+      >
+        Skip to main workspace
+      </a>
       <Header
         activeView={activeView}
         onSelectView={setActiveView}
@@ -287,7 +345,10 @@ export default function App() {
       />
 
       {activeView === "analyzer" && (
-        <main className="flex-1 grid grid-cols-1 lg:grid-cols-[480px_1fr] lg:overflow-hidden">
+        <main
+          id="main-workspace"
+          className="flex-1 grid grid-cols-1 lg:grid-cols-[480px_1fr] lg:overflow-hidden"
+        >
           <div className="border-b lg:border-b-0 lg:border-r border-white/10 lg:overflow-y-auto p-6 sm:p-8 lg:p-10 bg-[#0f1012]">
             <SubmissionPanel
               channel={channel}
@@ -325,6 +386,7 @@ export default function App() {
               record={activeRecord}
               isAnalyzing={isAnalyzing}
               onLoadScenario={handleLoadScenario}
+              onOpenDemoMode={() => setActiveView("demo")}
               onOpenRecovery={handleOpenRecovery}
               completedActionKeys={completedActionKeys}
               onToggleActionKey={handleToggleActionKey}
@@ -333,8 +395,9 @@ export default function App() {
         </main>
       )}
 
-      {activeView === "qr" && (
+      {activeView === "demo" && (
         <main
+          id="main-workspace"
           className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
           style={{
             background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
@@ -342,7 +405,33 @@ export default function App() {
         >
           <div className="max-w-[1280px] mx-auto">
             <Suspense fallback={<ViewLoadingFallback />}>
-              <QrScannerView />
+              <DemoModeView
+                onLoadIntoAnalyzer={handleLoadDemoIntoAnalyzer}
+                onLoadIntoQrScanner={handleLoadDemoIntoQrScanner}
+                onRecordCreated={(rec) =>
+                  setHistory((prev) => [rec, ...prev].slice(0, 30))
+                }
+              />
+            </Suspense>
+          </div>
+        </main>
+      )}
+
+      {activeView === "qr" && (
+        <main
+          id="main-workspace"
+          className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
+          style={{
+            background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
+          }}
+        >
+          <div className="max-w-[1280px] mx-auto">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <QrScannerView
+                key={demoQrState.key}
+                initialQrImage={demoQrState.preset}
+                initialScanResult={demoQrState.result}
+              />
             </Suspense>
           </div>
         </main>
@@ -350,6 +439,7 @@ export default function App() {
 
       {activeView === "recovery" && (
         <main
+          id="main-workspace"
           className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
           style={{
             background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
@@ -365,6 +455,7 @@ export default function App() {
 
       {activeView === "intelligence" && (
         <main
+          id="main-workspace"
           className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
           style={{
             background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
@@ -386,6 +477,7 @@ export default function App() {
 
       {activeView === "tactics" && (
         <main
+          id="main-workspace"
           className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
           style={{
             background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
@@ -401,6 +493,7 @@ export default function App() {
 
       {activeView === "history" && (
         <main
+          id="main-workspace"
           className="flex-1 lg:overflow-y-auto p-6 sm:p-8 lg:p-10"
           style={{
             background: "linear-gradient(180deg, #16181b 0%, #0f1012 100%)",
@@ -414,6 +507,7 @@ export default function App() {
                 onDeleteRecord={handleDeleteHistoryRecord}
                 onClearHistory={handleClearHistory}
                 onStartCheck={() => setActiveView("analyzer")}
+                onOpenDemoMode={() => setActiveView("demo")}
               />
             </Suspense>
           </div>
