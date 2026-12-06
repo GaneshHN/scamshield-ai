@@ -24,6 +24,13 @@ import {
   enrichUrlWithThreatIntelligence,
   inspectSingleUrl,
 } from "./server/urlIntelligence.ts";
+import {
+  INCIDENT_SYSTEM_INSTRUCTION,
+  buildIncidentPrompt,
+  incidentResponseSchema,
+  parseIncidentInput,
+  validateAndCalibrateIncidentPlan,
+} from "./server/incidentResponseEngine.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -250,8 +257,10 @@ async function startServer() {
     }
   });
 
-  // Contextual follow-up safety advisor endpoint.
-  app.post("/api/follow-up", async (req, res) => {
+  async function handleIncidentResponse(
+    req: express.Request,
+    res: express.Response
+  ) {
     try {
       if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({
@@ -260,7 +269,65 @@ async function startServer() {
         });
       }
 
+      const rawIncident = req.body?.incident ?? req.body;
+      const incidentInput = parseIncidentInput(rawIncident);
+      if (!incidentInput) {
+        return res.status(400).json({
+          error:
+            "Please select what happened or briefly describe the incident before generating a recovery plan.",
+        });
+      }
+
+      const prompt = buildIncidentPrompt(incidentInput);
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          systemInstruction: INCIDENT_SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseSchema: incidentResponseSchema,
+          temperature: 0.2,
+        },
+      });
+
+      let parsedRaw: unknown = {};
+      try {
+        parsedRaw = JSON.parse((response.text ?? "{}").trim());
+      } catch {
+        // Fall back gracefully to calibrated baseline guidance if JSON parse fails
+        parsedRaw = {};
+      }
+
+      const plan = validateAndCalibrateIncidentPlan(parsedRaw, incidentInput);
+      return res.json({
+        plan,
+        answer: plan.summary,
+      });
+    } catch (error) {
+      console.error("Error in incident response:", error);
+      const { status, message } = formatGeminiError(error);
+      return res.status(status).json({ error: message });
+    }
+  }
+
+  // Dedicated Scam Recovery Assistant endpoint.
+  app.post("/api/incident-response", handleIncidentResponse);
+
+  // Contextual follow-up safety advisor endpoint (also supports mode: "incident").
+  app.post("/api/follow-up", async (req, res) => {
+    try {
       const body = req.body ?? {};
+      if (body.mode === "incident" || body.incident) {
+        return handleIncidentResponse(req, res);
+      }
+
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(500).json({
+          error:
+            "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
+        });
+      }
+
       const question = typeof body.question === "string" ? body.question.trim() : "";
       const originalContent =
         typeof body.originalContent === "string"
