@@ -1,6 +1,12 @@
 import React from "react";
 
-export type AppView = "analyzer" | "qr" | "recovery" | "tactics" | "history";
+export type AppView =
+  | "analyzer"
+  | "qr"
+  | "recovery"
+  | "intelligence"
+  | "tactics"
+  | "history";
 
 interface HeaderProps {
   activeView: AppView;
@@ -68,6 +74,17 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             Scam Recovery Assistant
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectView("intelligence")}
+            className={`font-mono text-xs uppercase tracking-wider pb-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] ${
+              activeView === "intelligence"
+                ? "text-[#f8f9fa] border-[#3b82f6]"
+                : "text-[#f8f9fa]/60 border-transparent hover:text-[#f8f9fa]"
+            }`}
+          >
+            Scam Intelligence
           </button>
           <button
             type="button"
