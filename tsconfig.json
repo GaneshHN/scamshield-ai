@@ -12,6 +12,7 @@
     ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    "resolveJsonModule": true,
     "isolatedModules": true,
     "moduleDetection": "force",
     "allowJs": true,
@@ -22,6 +23,7 @@
       ]
     },
     "allowImportingTsExtensions": true,
+    "strict": true,
     "noEmit": true
   },
   "exclude": ["dist"]
