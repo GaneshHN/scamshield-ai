@@ -3,7 +3,7 @@
  * Exposes POST /api/analyze (multi-modal scam assessment) and POST /api/follow-up
  * (contextual safety advisor), while serving Vite middleware in dev or dist/ in prod.
  */
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -53,6 +53,15 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+if (process.env.NODE_ENV !== "production") {
+  loadEnv({ path: path.join(__dirname, ".env.development.local"), quiet: true });
+}
+loadEnv({ quiet: true });
+
+export function getGeminiApiKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env.GEMINI_API_KEY?.trim() || env.API_KEY?.trim() || undefined;
+}
 
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -130,7 +139,7 @@ export interface AiClientLike {
 
 function createDefaultAiClient(): AiClientLike {
   return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey: getGeminiApiKey(),
     httpOptions: {
       headers: {
         "User-Agent": "aistudio-build",
@@ -266,14 +275,14 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
     return {
       status: 400,
       message:
-        "Gemini API key appears invalid. Please verify GEMINI_API_KEY in Settings > Secrets.",
+        "Gemini API key appears invalid. Please verify GEMINI_API_KEY or API_KEY in Settings > Vars.",
     };
   }
   if (rawMessage.includes("PERMISSION_DENIED") || /\b403\b/.test(rawMessage)) {
     return {
       status: 403,
       message:
-        "Gemini API access denied. Please check your GEMINI_API_KEY permissions in Settings > Secrets.",
+        "Gemini API access denied. Please check your Gemini API key permissions in Settings > Vars.",
     };
   }
   if (rawMessage.includes("RESOURCE_EXHAUSTED") || /\b429\b/.test(rawMessage)) {
@@ -317,7 +326,7 @@ export async function createApp(options: CreateAppOptions = {}) {
   };
   const aiTimeoutMs = options.aiTimeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS;
   const hasAiConfigured = () =>
-    Boolean(options.aiClient || process.env.GEMINI_API_KEY);
+    Boolean(options.aiClient || getGeminiApiKey());
 
   // Baseline security headers for API & SPA responses
   app.use((_req, res, next) => {
@@ -401,7 +410,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       if (!hasAiConfigured()) {
         return res.status(500).json({
           error:
-            "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
+            "A Gemini API key is not configured on the server. Add GEMINI_API_KEY or API_KEY in Settings > Vars.",
         });
       }
 
@@ -762,7 +771,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       if (!hasAiConfigured()) {
         return res.status(500).json({
           error:
-            "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
+            "A Gemini API key is not configured on the server. Add GEMINI_API_KEY or API_KEY in Settings > Vars.",
         });
       }
 
@@ -825,7 +834,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       if (!hasAiConfigured()) {
         return res.status(500).json({
           error:
-            "GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.",
+            "A Gemini API key is not configured on the server. Add GEMINI_API_KEY or API_KEY in Settings > Vars.",
         });
       }
 

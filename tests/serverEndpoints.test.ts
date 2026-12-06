@@ -11,7 +11,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import QRCode from "qrcode";
-import { createApp, type AiClientLike } from "../server.ts";
+import { createApp, getGeminiApiKey, type AiClientLike } from "../server.ts";
+
+test("Gemini API key resolution supports API_KEY and preserves GEMINI_API_KEY precedence", () => {
+  assert.equal(getGeminiApiKey({ API_KEY: "fallback-key" }), "fallback-key");
+  assert.equal(getGeminiApiKey({ GEMINI_API_KEY: "primary-key", API_KEY: "fallback-key" }), "primary-key");
+  assert.equal(getGeminiApiKey({ GEMINI_API_KEY: " ", API_KEY: " fallback-key " }), "fallback-key");
+  assert.equal(getGeminiApiKey({}), undefined);
+});
 
 function createMockAiClient(): AiClientLike {
   return {
