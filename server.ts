@@ -110,6 +110,15 @@ export function createRateLimiter(options: {
     next: express.NextFunction
   ) => {
     const now = Date.now();
+    // Periodically prune expired IP buckets to avoid unbounded memory growth
+    if (buckets.size > 2000) {
+      for (const [k, stamps] of buckets.entries()) {
+        const active = stamps.filter((ts) => now - ts < windowMs);
+        if (active.length === 0) buckets.delete(k);
+        else buckets.set(k, active);
+      }
+    }
+
     const key = req.ip || req.socket.remoteAddress || "unknown";
     const recent = (buckets.get(key) ?? []).filter((ts) => now - ts < windowMs);
 
@@ -688,6 +697,36 @@ export async function createApp(options: CreateAppOptions = {}) {
       return res.status(status).json({ error: message });
     }
   });
+
+  // Ensure malformed JSON or oversized payloads return clean JSON errors (never HTML stack traces).
+  app.use(
+    (
+      err: unknown,
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (
+        err instanceof SyntaxError &&
+        "status" in err &&
+        (err as { status?: number }).status === 400
+      ) {
+        return res.status(400).json({ error: "Invalid JSON request body." });
+      }
+      if (
+        err &&
+        typeof err === "object" &&
+        "type" in err &&
+        (err as { type?: string }).type === "entity.too.large"
+      ) {
+        return res.status(413).json({ error: "Request payload exceeds 10 MB limit." });
+      }
+      if (req.path.startsWith("/api")) {
+        return res.status(500).json({ error: "Internal server error." });
+      }
+      return next(err);
+    }
+  );
 
   // Serve Vite HMR middleware in development, or prebuilt static SPA assets in production.
   if (options.serveFrontend !== false) {
