@@ -295,7 +295,7 @@ export async function runBenchmarkEvaluation(options: {
   const modelName =
     options.modelName ??
     (mode === "live"
-      ? process.env.GEMINI_MODEL || "gemini-4-hydrogen"
+      ? process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"
       : "VerityCheck Deterministic Pre-Check + Calibration Engine (offline baseline)");
 
   const results: CaseEvaluationResult[] = [];
