@@ -107,7 +107,7 @@ function createMockAiClient(): AiClientLike {
 }
 
 async function withServer(
-  options: { rateLimitMax?: number } = {},
+  options: { rateLimitMax?: number; aiClient?: AiClientLike; aiTimeoutMs?: number } = {},
   fn: (baseUrl: string) => Promise<void>
 ) {
   const prevDisable = process.env.DISABLE_LIVE_URL_ENRICHMENT;
@@ -115,7 +115,8 @@ async function withServer(
   const app = await createApp({
     serveFrontend: false,
     rateLimitMax: options.rateLimitMax ?? 50,
-    aiClient: createMockAiClient(),
+    aiClient: options.aiClient ?? createMockAiClient(),
+    aiTimeoutMs: options.aiTimeoutMs,
   });
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
@@ -326,4 +327,74 @@ test("POST /api/follow-up and /api/incident-response work and rate limiter enfor
     assert.equal(limitedResp.status, 429);
     assert.ok(limitedResp.headers.get("retry-after"));
   });
+});
+
+test("POST /api/analyze rejects spoofed image bytes (400) and handles AI timeouts gracefully (504)", async () => {
+  await withServer(
+    {
+      aiTimeoutMs: 40,
+      aiClient: {
+        models: {
+          generateContent: async () =>
+            new Promise((resolve) => {
+              setTimeout(() => resolve({ text: "{}" }), 200);
+            }),
+        },
+      },
+    },
+    async (baseUrl) => {
+      const spoofedImgResp = await fetch(`${baseUrl}/api/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channel: "screenshot",
+          image: {
+            mimeType: "image/png",
+            data: Buffer.from("<html><script>alert(1)</script></html>").toString("base64"),
+          },
+        }),
+      });
+      assert.equal(spoofedImgResp.status, 400);
+      const spoofJson = (await spoofedImgResp.json()) as { error: string };
+      assert.match(spoofJson.error, /PNG, JPEG, or WebP|verify uploaded image/i);
+
+      const timeoutResp = await fetch(`${baseUrl}/api/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channel: "message",
+          content: "Test timeout handling",
+        }),
+      });
+      assert.equal(timeoutResp.status, 504);
+      const timeoutJson = (await timeoutResp.json()) as { error: string };
+      assert.match(timeoutJson.error, /timed out/i);
+
+      // Demo Mode QR sample fixture decodes cleanly through /api/scan-qr
+      const demoQrResp = await fetch(`${baseUrl}/api/demo/qr-sample`);
+      assert.equal(demoQrResp.status, 200);
+      const demoQr = (await demoQrResp.json()) as {
+        mimeType: string;
+        data: string;
+        isDemonstrationData: boolean;
+      };
+      assert.equal(demoQr.isDemonstrationData, true);
+
+      const demoScanResp = await fetch(`${baseUrl}/api/scan-qr`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          live: false,
+          image: { mimeType: demoQr.mimeType, data: demoQr.data },
+        }),
+      });
+      assert.equal(demoScanResp.status, 200);
+      const demoScanJson = (await demoScanResp.json()) as {
+        decodingStatus: string;
+        overallVerdict: string;
+      };
+      assert.equal(demoScanJson.decodingStatus, "Decoded");
+      assert.equal(demoScanJson.overallVerdict, "High Risk");
+    }
+  );
 });
