@@ -1,0 +1,124 @@
+# ScamShield AI (VerityCheck)
+
+**ScamShield AI** is a full-stack digital scam, phishing, and social-engineering analysis application powered by Google Gemini (`@google/genai`), deterministic URL/sender forensics, and an explainable React + TypeScript security interface (**VerityCheck**).
+
+Instead of acting as a black-box classifier, ScamShield AI explains *what* is suspicious, *which* exact phrases or URL structures triggered a warning, *what* psychological manipulation tactics are being used, and *what* concrete safety steps the user should take next.
+
+---
+
+## Features
+
+- **Multi-Channel Threat Inspection:** Analyze SMS/chat messages, emails, standalone URLs, job/prize/marketplace offers, and uploaded screenshots (`PNG`, `JPEG`, `WebP` up to 5 MB).
+- **14 Scam Detection Families:** Covers credential phishing, bank/payment impersonation, OTP/verification-code theft, fake job offers, crypto/investment scams, lottery/prize traps, romance scams, tech support scams, delivery/parcel scams, fake customer support, remote-access scams, advance-fee fraud, gift card manipulation, and social engineering.
+- **Explainable AI & Psychological Manipulation Detection:**
+  - Identifies manipulation techniques (*Artificial Urgency*, *Fear & Intimidation*, *Authority Impersonation*, *Greed & Unrealistic Rewards*, *Emotional Manipulation*, *Scarcity & Time Pressure*, *Secrecy & Isolation*, *Trust Exploitation*) with verbatim quoted evidence.
+  - Highlights flagged phrases inline inside submitted text for click-to-inspect explanations.
+  - Distinguishes **Risk Score** (`0–100`), **Model Confidence** (`Low` | `Medium` | `High`), and **Evidence Strength** (`Weak` | `Moderate` | `Strong`) with a 7-factor scoring breakdown.
+- **Deterministic URL & Sender Forensics (Zero Link Execution):**
+  - Safely parses URLs without opening or fetching external links.
+  - Detects unencrypted `http://`, `@` userinfo tricks, raw IP hosts, Punycode (`xn--`), URL shorteners, high-abuse TLDs, stacked subdomains, non-standard ports, multiple hyphens, and credential lure keywords.
+  - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
+- **Actionable Guidance & Follow-Up Advisor:**
+  - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
+- **Scam Tactics Library & Local History:**
+  - Educational pattern guide with realistic one-click test scenarios.
+  - Browser-local check history (`localStorage`, up to 30 records) with keyword search and verdict filtering.
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, Vite
+- **Backend:** Express.js, Node.js, `@google/genai` (server-side Gemini API integration)
+- **Testing:** Node.js test runner (`node:test`) via `tsx`
+
+---
+
+## Project Structure
+
+```text
+├── server.ts                        # Express server, API routes (/api/analyze, /api/follow-up), Vite/static serving
+├── server/
+│   └── analysisEngine.ts            # URL/sender forensics, prompt builder, Gemini schema, calibration & validation
+├── src/
+│   ├── App.tsx                      # Root workspace state, localStorage history, view routing
+│   ├── main.tsx                     # React entry point
+│   ├── index.css                    # Tailwind CSS v4 theme and base dark styling
+│   ├── types.ts                     # Shared TypeScript interfaces for analyses, flags, tactics, and records
+│   ├── data/
+│   │   └── scamReference.ts         # Built-in test scenarios and Scam Tactics Library content
+│   └── components/
+│       ├── Header.tsx               # Primary navigation header and New Check trigger
+│       ├── SubmissionPanel.tsx      # Multi-channel submission form, screenshot uploader, quick scenarios
+│       ├── AssessmentReport.tsx     # Explainable risk report, phrase highlighting, breakdown, and follow-up UI
+│       ├── TacticsLibrary.tsx       # Educational scam pattern reference cards
+│       └── HistoryView.tsx          # Searchable/filterable local check archive
+├── tests/
+│   └── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
+├── index.html                       # HTML shell and font imports
+├── metadata.json                    # App metadata
+├── package.json                     # Scripts and dependencies
+├── tsconfig.json                    # TypeScript configuration
+├── vite.config.ts                   # Vite build and plugin configuration
+└── .env.example                     # Environment variable template
+```
+
+---
+
+## Installation & Setup
+
+### Prerequisites
+- **Node.js** (v20+ recommended; tested on Node.js v24)
+- **npm**
+- A **Google Gemini API Key**
+
+### 1. Install Dependencies
+```bash
+npm install
+```
+
+### 2. Configure Environment Variables
+Create a `.env.local` (or `.env`) file in the project root based on `.env.example`:
+
+```env
+GEMINI_API_KEY="your_gemini_api_key_here"
+```
+
+> **Security Note:** Never commit `.env` or `.env.local` files or hardcode API keys in frontend source files. All Gemini API calls execute strictly on the Express backend.
+
+### 3. Run in Development
+```bash
+npm run dev
+```
+The server listens on `http://localhost:3000` by default (configurable via `PORT`).
+
+### 4. Build & Run in Production
+```bash
+npm run build
+npm start
+```
+
+---
+
+## Usage & Verification
+
+1. Open `http://localhost:3000` in your browser.
+2. Select a channel (`MSG`, `EMAIL`, `URL`, `OFFER`, or `IMG`), paste suspicious content or upload a screenshot, or click one of the **Quick Test Scenarios**.
+3. Click **Analyze Risk** (or press `Ctrl/Cmd + Enter`) to inspect the explainable report, URL forensics, psychological manipulation cards, and recommended next steps.
+4. Use the **Need help deciding what to do next?** panel to ask scenario-specific follow-up questions.
+
+### Scripts
+- `npm run lint` — Run TypeScript type checking (`tsc --noEmit`)
+- `npm test` — Run unit tests (`tsx --test tests/*.test.ts`)
+- `npm run build` — Build frontend bundle into `dist/`
+- `npm run dev` — Start development Express + Vite server
+- `npm run start` — Start production Express server
+
+---
+
+## Security Principles
+
+- Submitted messages, emails, URLs, offers, and screenshots are treated strictly as **untrusted data** wrapped in explicit prompt boundaries so embedded prompt-injection text is never followed.
+- URLs are parsed deterministically without ever fetching or opening suspicious external destinations.
+- Quotes and risk indicators are grounded against the submitted text to prevent fabricated evidence.
+- Absence of detected threats is never presented as an absolute guarantee of safety.
