@@ -14,9 +14,12 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
   - Identifies manipulation techniques (*Artificial Urgency*, *Fear & Intimidation*, *Authority Impersonation*, *Greed & Unrealistic Rewards*, *Emotional Manipulation*, *Scarcity & Time Pressure*, *Secrecy & Isolation*, *Trust Exploitation*) with verbatim quoted evidence.
   - Highlights flagged phrases inline inside submitted text for click-to-inspect explanations.
   - Distinguishes **Risk Score** (`0–100`), **Model Confidence** (`Low` | `Medium` | `High`), and **Evidence Strength** (`Weak` | `Moderate` | `Strong`) with a 7-factor scoring breakdown.
-- **Deterministic URL & Sender Forensics (Zero Link Execution):**
-  - Safely parses URLs without opening or fetching external links.
-  - Detects unencrypted `http://`, `@` userinfo tricks, raw IP hosts, Punycode (`xn--`), URL shorteners, high-abuse TLDs, stacked subdomains, non-standard ports, multiple hyphens, and credential lure keywords.
+- **Website Intelligence & SSRF-Hardened URL Scanner (`POST /api/inspect-url` + `POST /api/analyze`):**
+  - Uses Public Suffix List (`tldts`) domain parsing so subdomains like `login.example.com.evil.test` never falsely indicate ownership by `example.com`.
+  - Renders a visual domain structure diagram (`protocol`, `subdomain`, `registered domain`, `public suffix`, `path/query`).
+  - Detects unencrypted `http://`, `@` userinfo tricks, raw IP hosts, Punycode/IDN homographs, URL shorteners, high-abuse TLDs, stacked subdomains, non-standard ports, credential lure keywords, redirect parameters, and brand impersonation/typosquatting.
+  - Protects against SSRF and DNS rebinding by blocking non-HTTP(S) schemes, localhost, private/link-local/reserved IPv4 & IPv6 ranges, pinning TCP connections to validated public IPs, and revalidating every redirect hop.
+  - Supports optional backend checks for Google Safe Browsing / Web Risk, DNS records, RDAP registration, and TLS certificate metadata—displaying `"Not Verified"` or `"Unknown"` (never `"Safe"`) when a provider cannot verify a domain.
   - Flags suspicious sender domains and free webmail accounts impersonating official organizations.
 - **Actionable Guidance & Follow-Up Advisor:**
   - Interactive safety checklist, independent verification questions, optional safe verification reply drafts (automatically suppressed on `High Risk` verdicts), copyable summary reports, and a contextual AI follow-up advisor (`/api/follow-up`).
@@ -37,24 +40,27 @@ Instead of acting as a black-box classifier, ScamShield AI explains *what* is su
 ## Project Structure
 
 ```text
-├── server.ts                        # Express server, API routes (/api/analyze, /api/follow-up), Vite/static serving
+├── server.ts                        # Express server, API routes (/api/analyze, /api/inspect-url, /api/follow-up)
 ├── server/
-│   └── analysisEngine.ts            # URL/sender forensics, prompt builder, Gemini schema, calibration & validation
+│   ├── analysisEngine.ts            # Prompt builder, Gemini schema, sender forensics, calibration & validation
+│   └── urlIntelligence.ts           # PSL domain parser, brand impersonation, SSRF/DNS-rebinding guards, threat intel
 ├── src/
 │   ├── App.tsx                      # Root workspace state, localStorage history, view routing
 │   ├── main.tsx                     # React entry point
 │   ├── index.css                    # Tailwind CSS v4 theme and base dark styling
-│   ├── types.ts                     # Shared TypeScript interfaces for analyses, flags, tactics, and records
+│   ├── types.ts                     # Shared TypeScript interfaces for analyses, flags, tactics, and URL intel
 │   ├── data/
 │   │   └── scamReference.ts         # Built-in test scenarios and Scam Tactics Library content
 │   └── components/
 │       ├── Header.tsx               # Primary navigation header and New Check trigger
 │       ├── SubmissionPanel.tsx      # Multi-channel submission form, screenshot uploader, quick scenarios
 │       ├── AssessmentReport.tsx     # Explainable risk report, phrase highlighting, breakdown, and follow-up UI
+│       ├── WebsiteIntelligencePanel.tsx # Visual domain structure diagram, threat intel, and redirect chain UI
 │       ├── TacticsLibrary.tsx       # Educational scam pattern reference cards
 │       └── HistoryView.tsx          # Searchable/filterable local check archive
 ├── tests/
-│   └── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
+│   ├── analysisEngine.test.ts       # Unit tests for forensics, prompt security, calibration, and 7 scenarios
+│   └── urlIntelligence.test.ts      # Unit tests for PSL parsing, impersonation, SSRF protection, and redirects
 ├── index.html                       # HTML shell and font imports
 ├── metadata.json                    # App metadata
 ├── package.json                     # Scripts and dependencies
