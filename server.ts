@@ -8,7 +8,12 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
-import type { InputChannel } from "./src/types.ts";
+import type {
+  EmailAttachmentMetadata,
+  EmailForensicInput,
+  EmailForensicReport,
+  InputChannel,
+} from "./src/types.ts";
 import {
   ALLOWED_CHANNELS,
   ALLOWED_IMAGE_MIME_TYPES,
@@ -19,6 +24,7 @@ import {
   inspectSenderInfo,
   validateAndCalibrateAnalysis,
 } from "./server/analysisEngine.ts";
+import { analyzeEmailForensics } from "./server/emailForensics.ts";
 import {
   buildWebsiteIntelligenceReport,
   enrichUrlWithThreatIntelligence,
@@ -129,7 +135,65 @@ async function startServer() {
         }
       }
 
-      if (!content && !validImage) {
+      const rawEmailMeta =
+        body.emailMeta && typeof body.emailMeta === "object"
+          ? (body.emailMeta as Record<string, unknown>)
+          : null;
+
+      const emailMeta: EmailForensicInput | undefined = rawEmailMeta
+        ? {
+            displayName:
+              typeof rawEmailMeta.displayName === "string"
+                ? rawEmailMeta.displayName.trim().slice(0, 200)
+                : undefined,
+            senderAddress:
+              typeof rawEmailMeta.senderAddress === "string"
+                ? rawEmailMeta.senderAddress.trim().slice(0, 320)
+                : undefined,
+            replyToAddress:
+              typeof rawEmailMeta.replyToAddress === "string"
+                ? rawEmailMeta.replyToAddress.trim().slice(0, 320)
+                : undefined,
+            rawHeaders:
+              typeof rawEmailMeta.rawHeaders === "string"
+                ? rawEmailMeta.rawHeaders.slice(0, 25000)
+                : undefined,
+            rawEmailSource:
+              typeof rawEmailMeta.rawEmailSource === "string"
+                ? rawEmailMeta.rawEmailSource.slice(0, 35000)
+                : undefined,
+            attachments: Array.isArray(rawEmailMeta.attachments)
+              ? rawEmailMeta.attachments
+                  .filter(
+                    (a): a is Record<string, unknown> =>
+                      Boolean(a && typeof a === "object" && typeof (a as Record<string, unknown>).filename === "string")
+                  )
+                  .slice(0, 10)
+                  .map(
+                    (a): EmailAttachmentMetadata => ({
+                      filename: String(a.filename).trim().slice(0, 255),
+                      mimeType:
+                        typeof a.mimeType === "string"
+                          ? a.mimeType.trim().slice(0, 120)
+                          : undefined,
+                      sizeBytes:
+                        typeof a.sizeBytes === "number" && Number.isFinite(a.sizeBytes) && a.sizeBytes >= 0
+                          ? Math.round(a.sizeBytes)
+                          : undefined,
+                    })
+                  )
+              : undefined,
+          }
+        : undefined;
+
+      const hasEmailHeaderOrSource = Boolean(
+        emailMeta?.rawHeaders?.trim() ||
+          emailMeta?.rawEmailSource?.trim() ||
+          emailMeta?.senderAddress?.trim() ||
+          emailMeta?.attachments?.length
+      );
+
+      if (!content && !validImage && !hasEmailHeaderOrSource) {
         return res.status(400).json({
           error:
             "Please enter a message, URL, email, offer, or upload a screenshot to analyze.",
@@ -138,14 +202,31 @@ async function startServer() {
 
       if (content.length > 15000) {
         return res.status(400).json({
-          error:
-            "Submission text is too long. Please keep content under 15,000 characters.",
+          error: "Submission text is too long. Please keep content under 15,000 characters.",
         });
       }
 
+      let emailForensics: EmailForensicReport | undefined;
+      let effectiveSenderInfo = senderInfo;
+      let effectiveSubject = subject;
+      let effectiveContent = content;
+
+      if (channel === "email" || emailMeta) {
+        const emailResult = analyzeEmailForensics({
+          senderInfo,
+          subject,
+          content,
+          emailMeta,
+        });
+        emailForensics = emailResult.report;
+        effectiveSenderInfo = emailResult.effectiveSenderInfo;
+        effectiveSubject = emailResult.effectiveSubject;
+        effectiveContent = emailResult.effectiveBody;
+      }
+
       const rawUrlInspections = extractUrls(
-        `${subject}\n${senderInfo}\n${content}`,
-        channel === "url" ? content : undefined
+        `${effectiveSubject}\n${effectiveSenderInfo}\n${effectiveContent}`,
+        channel === "url" ? effectiveContent : undefined
       );
       const enableLiveUrlIntel = process.env.DISABLE_LIVE_URL_ENRICHMENT !== "true";
       const urlInspections = await Promise.all(
@@ -155,16 +236,17 @@ async function startServer() {
             : Promise.resolve(u)
         )
       );
-      const senderInspection = inspectSenderInfo(senderInfo, subject);
+      const senderInspection = inspectSenderInfo(effectiveSenderInfo, effectiveSubject);
 
       const promptText = buildAnalysisPrompt({
         channel,
-        content,
-        senderInfo,
-        subject,
+        content: effectiveContent,
+        senderInfo: effectiveSenderInfo,
+        subject: effectiveSubject,
         hasImage: Boolean(validImage),
         urlInspections,
         senderInspection,
+        emailForensics,
       });
 
       const parts: Array<
@@ -204,17 +286,19 @@ async function startServer() {
       }
 
       const validatedAnalysis = validateAndCalibrateAnalysis(parsedRaw, {
-        content,
-        senderInfo,
-        subject,
+        content: effectiveContent,
+        senderInfo: effectiveSenderInfo,
+        subject: effectiveSubject,
         hasScreenshot: Boolean(validImage),
         urlInspections,
         senderInspection,
+        emailForensics,
       });
 
       return res.json({
         analysis: validatedAnalysis,
         urlInspections,
+        emailForensics,
         analyzedAt: new Date().toISOString(),
       });
     } catch (error) {
