@@ -1,0 +1,6 @@
+{
+  "name": "VerityCheck",
+  "description": "AI-powered digital scam and phishing analyzer that explains why content appears risky and provides actionable safety guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
