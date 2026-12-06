@@ -511,3 +511,34 @@ test("Anti-hallucination validator strips fabricated text excerpts not present i
   assert.equal(deriveVerdictFromScore(40), "Suspicious");
   assert.equal(deriveVerdictFromScore(70), "High Risk");
 });
+
+test("Insufficient-evidence message without reassuring safety signals is never labeled Safe", () => {
+  const noEvidenceResult = validateAndCalibrateAnalysis(
+    {
+      verdict: "Safe",
+      riskScore: 5,
+      confidence: "Low",
+      evidenceStrength: "Weak",
+      scamCategory: "Ambiguous / Unverified",
+      impersonatedEntity: "None detected",
+      summary: "Too brief to confirm intent.",
+      redFlags: [],
+      psychologicalTactics: [],
+      safetySignals: [],
+      actionSteps: [],
+      verificationChecklist: [],
+      safeReplyDraft: "",
+    },
+    {
+      content: "Call me back quickly",
+      senderInfo: "",
+      subject: "",
+      hasScreenshot: false,
+      urlInspections: [],
+      senderInspection: inspectSenderInfo(""),
+    }
+  );
+
+  assert.equal(noEvidenceResult.verdict, "Low Risk");
+  assert.ok(noEvidenceResult.riskScore >= 20);
+});
