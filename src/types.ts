@@ -210,3 +210,59 @@ export interface SampleScenario {
   content: string;
   description: string;
 }
+
+/** Selectable scam incident scenarios in the Scam Recovery Assistant. */
+export type IncidentType =
+  | "clicked_link"
+  | "entered_password"
+  | "shared_otp"
+  | "shared_banking"
+  | "transferred_money"
+  | "installed_app"
+  | "shared_screen"
+  | "shared_documents"
+  | "blackmail_threat"
+  | "unsure";
+
+export type IncidentSeverity = "Informational" | "Moderate" | "High" | "Critical";
+
+export interface IncidentRecoveryStep {
+  id: string;
+  task: string;
+  priority: "Immediate" | "Urgent" | "Recommended" | "Verification";
+  reason: string;
+  completed: boolean;
+}
+
+export interface ReportingResource {
+  label: string;
+  contact: string;
+  url?: string;
+  detail: string;
+}
+
+export interface IncidentInput {
+  incidentTypes: IncidentType[];
+  description: string;
+  timeSinceIncident: string;
+  sharedInfoTypes: string[];
+  moneyTransferred: "yes" | "no" | "unsure";
+  stillHasAccountAccess: "yes" | "no" | "unsure";
+  attackerHasDeviceAccess: "yes" | "no" | "unsure";
+  countryRegion?: string;
+  actionsAlreadyTaken?: string;
+  relatedAssessmentSummary?: string;
+}
+
+export interface IncidentResponsePlan {
+  severity: IncidentSeverity;
+  severityReason: string;
+  summary: string;
+  reassuranceNote: string;
+  followUpQuestions: string[];
+  recoveryChecklist: IncidentRecoveryStep[];
+  evidenceToPreserve: string[];
+  reportingResources: ReportingResource[];
+  disclaimer: string;
+  generatedAt: string;
+}
