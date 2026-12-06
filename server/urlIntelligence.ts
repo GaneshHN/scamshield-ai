@@ -863,9 +863,18 @@ export function extractUrls(text: string, directUrl?: string): UrlInspection[] {
   const urlRegex =
     /(?:https?:\/\/|file:\/\/|javascript:|data:|www\.)[^\s<>"{}|\\^`[\]]+|(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|io|co|xyz|top|info|biz|online|site|shop|club|vip|click|link|icu|us|uk|ca|de|fr|au|ru|cn|tk|ml|ga|cf|test|invalid|local|internal)(?:\/[^\s<>"{}|\\^`[\]]*)?/gi;
 
-  const matches = text.match(urlRegex) || [];
-  for (const match of matches.slice(0, 8)) {
-    candidates.add(match);
+  for (const match of text.matchAll(urlRegex)) {
+    const value = match[0];
+    const startIdx = match.index ?? 0;
+    const hasExplicitPrefix = /^(?:https?:\/\/|file:\/\/|javascript:|data:|www\.)/i.test(
+      value
+    );
+    // Avoid treating the domain portion of an email address (e.g. user@example.com) as a standalone URL.
+    if (!hasExplicitPrefix && startIdx > 0 && text[startIdx - 1] === "@") {
+      continue;
+    }
+    candidates.add(value);
+    if (candidates.size >= 8) break;
   }
 
   const results: UrlInspection[] = [];
