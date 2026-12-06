@@ -23,6 +23,7 @@ import {
   INCIDENT_OPTION_CARDS,
   formatIncidentSummaryReport,
 } from "../utils/incidentReport";
+import { parseApiJson } from "../utils/api";
 
 interface RecoveryAssistantProps {
   initialContextSummary?: string;
@@ -178,13 +179,11 @@ export const RecoveryAssistant: React.FC<RecoveryAssistantProps> = ({
           incident: currentInput,
         }),
       });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          payload.error || "Unable to generate recovery guidance right now."
-        );
-      }
-      setPlan(payload.plan as IncidentResponsePlan);
+      const payload = await parseApiJson<{ plan: IncidentResponsePlan }>(
+        response,
+        "Unable to generate recovery guidance right now."
+      );
+      setPlan(payload.plan);
       setCompletedSteps({});
     } catch (err) {
       setErrorMessage(
