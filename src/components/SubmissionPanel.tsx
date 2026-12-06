@@ -18,7 +18,9 @@ import {
   EmailAttachmentMetadata,
   EmailForensicInput,
   InputChannel,
+  InputLanguagePreference,
   SampleScenario,
+  SupportedLanguageCode,
 } from "../types";
 import { SAMPLE_SCENARIOS } from "../data/scamReference";
 
@@ -42,6 +44,10 @@ interface SubmissionPanelProps {
   onImageChange: (img: UploadedImage | null) => void;
   emailMeta?: EmailForensicInput;
   onEmailMetaChange?: (meta: EmailForensicInput) => void;
+  inputLanguage?: InputLanguagePreference;
+  onInputLanguageChange?: (lang: InputLanguagePreference) => void;
+  explanationLanguage?: SupportedLanguageCode;
+  onExplanationLanguageChange?: (lang: SupportedLanguageCode) => void;
   onLoadScenario: (scenario: SampleScenario) => void;
   onSubmit: () => void;
   onClear: () => void;
@@ -91,6 +97,10 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
   onImageChange,
   emailMeta,
   onEmailMetaChange,
+  inputLanguage = "auto",
+  onInputLanguageChange,
+  explanationLanguage = "en",
+  onExplanationLanguageChange,
   onLoadScenario,
   onSubmit,
   onClear,
@@ -230,6 +240,66 @@ export const SubmissionPanel: React.FC<SubmissionPanelProps> = ({
           );
         })}
       </div>
+
+      {/* Multilingual Input & Explanation Language Selectors */}
+      {(onInputLanguageChange || onExplanationLanguageChange) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+          {onInputLanguageChange && (
+            <div>
+              <label
+                htmlFor="input-language-select"
+                className="block font-mono text-[10px] uppercase tracking-[0.15em] text-[#f8f9fa]/60 font-bold mb-1.5"
+              >
+                Content Language
+              </label>
+              <select
+                id="input-language-select"
+                value={inputLanguage}
+                onChange={(e) =>
+                  onInputLanguageChange(
+                    e.target.value as InputLanguagePreference
+                  )
+                }
+                className="w-full px-3 py-2 text-xs bg-[#16181b] border border-white/15 rounded-[4px] text-[#f8f9fa] focus:outline-none focus:border-[#3b82f6]"
+              >
+                <option value="auto">Auto-detect (incl. Code-Mixed)</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi / Hinglish</option>
+                <option value="kn">Kannada / Kannada-English</option>
+                <option value="ta">Tamil / Tamil-English</option>
+                <option value="te">Telugu / Telugu-English</option>
+              </select>
+            </div>
+          )}
+
+          {onExplanationLanguageChange && (
+            <div>
+              <label
+                htmlFor="explanation-language-select"
+                className="block font-mono text-[10px] uppercase tracking-[0.15em] text-[#f8f9fa]/60 font-bold mb-1.5"
+              >
+                Explanation Language
+              </label>
+              <select
+                id="explanation-language-select"
+                value={explanationLanguage}
+                onChange={(e) =>
+                  onExplanationLanguageChange(
+                    e.target.value as SupportedLanguageCode
+                  )
+                }
+                className="w-full px-3 py-2 text-xs bg-[#16181b] border border-white/15 rounded-[4px] text-[#f8f9fa] focus:outline-none focus:border-[#3b82f6]"
+              >
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="kn">Kannada (ಕನ್ನಡ)</option>
+                <option value="ta">Tamil (தமிழ்)</option>
+                <option value="te">Telugu (తెలుగు)</option>
+              </select>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Optional Metadata Inputs for Email / Message / Offer */}
       {(channel === "email" || channel === "message" || channel === "offer") && (
